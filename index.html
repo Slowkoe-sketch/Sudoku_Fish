@@ -68,16 +68,20 @@ body {
     -webkit-tap-highlight-color: transparent;
 }
 
-.cell.blue {
-    background: #3b82f6;
-}
+/* Enkele kleuren */
+.cell[data-colors="blue"] { background: #3b82f6; }
+.cell[data-colors="green"] { background: #22c55e; }
+.cell[data-colors="red"] { background: #ef4444; }
 
-.cell.green {
-    background: #22c55e;
+/* Diagonaal gesplitst bij twee kleuren */
+.cell[data-colors="blue,green"] {
+    background: linear-gradient(135deg, #3b82f6 50%, #22c55e 50%);
 }
-
-.cell.red {
-    background: #ef4444;
+.cell[data-colors="blue,red"] {
+    background: linear-gradient(135deg, #3b82f6 50%, #ef4444 50%);
+}
+.cell[data-colors="green,red"] {
+    background: linear-gradient(135deg, #22c55e 50%, #ef4444 50%);
 }
 
 .clear-btn {
@@ -111,12 +115,23 @@ body {
 
 <script>
 const grid = document.getElementById("grid");
+const colorOrder = ["blue", "green", "red"];
 let currentColor = "blue";
 
 function setColor(color, btnElement) {
     currentColor = color;
     document.querySelectorAll(".color-btn").forEach(btn => btn.classList.remove("active"));
     btnElement.classList.add("active");
+}
+
+function renderCellColors(cell) {
+    const raw = cell.dataset.colors ? cell.dataset.colors.split(",") : [];
+    const ordered = colorOrder.filter(c => raw.includes(c));
+    if (ordered.length === 0) {
+        cell.removeAttribute("data-colors");
+    } else {
+        cell.dataset.colors = ordered.join(",");
+    }
 }
 
 for (let row = 0; row < 9; row++) {
@@ -139,14 +154,20 @@ for (let row = 0; row < 9; row++) {
         }
 
         cell.addEventListener("click", () => {
-            if (cell.classList.contains(currentColor)) {
-                // Als het vakje al de gekozen kleur heeft, maak hem weer wit
-                cell.classList.remove("blue", "green", "red");
+            let colors = cell.dataset.colors ? cell.dataset.colors.split(",") : [];
+
+            if (colors.includes(currentColor)) {
+                colors = colors.filter(c => c !== currentColor);
             } else {
-                // Vervang eventuele oude kleur door de gekozen kleur
-                cell.classList.remove("blue", "green", "red");
-                cell.classList.add(currentColor);
+                if (colors.length >= 2) {
+                    // Oudste kleur vervangen zodat er maximaal twee kleuren in één vakje blijven
+                    colors.shift();
+                }
+                colors.push(currentColor);
             }
+
+            cell.dataset.colors = colors.join(",");
+            renderCellColors(cell);
         });
 
         grid.appendChild(cell);
@@ -155,7 +176,7 @@ for (let row = 0; row < 9; row++) {
 
 function clearGrid() {
     document.querySelectorAll(".cell").forEach(cell => {
-        cell.classList.remove("blue", "green", "red");
+        cell.removeAttribute("data-colors");
     });
 }
 </script>
