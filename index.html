@@ -28,6 +28,32 @@ body {
     font-family: Arial, sans-serif;
 }
 
+.color-picker {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.color-btn {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 3px solid transparent;
+    cursor: pointer;
+    padding: 0;
+    margin: 0;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.15);
+}
+
+.color-btn.active {
+    border-color: #111827;
+    transform: scale(1.1);
+}
+
+.btn-blue { background: #3b82f6; }
+.btn-green { background: #22c55e; }
+.btn-red { background: #ef4444; }
+
 .grid {
     display: grid;
     grid-template-columns: repeat(9, min(10vw, 50px));
@@ -42,11 +68,19 @@ body {
     -webkit-tap-highlight-color: transparent;
 }
 
-.cell.selected {
+.cell.blue {
     background: #3b82f6;
 }
 
-button {
+.cell.green {
+    background: #22c55e;
+}
+
+.cell.red {
+    background: #ef4444;
+}
+
+.clear-btn {
     margin-top: 20px;
     padding: 12px 24px;
     font-size: 18px;
@@ -57,7 +91,7 @@ button {
     cursor: pointer;
 }
 
-button:active {
+.clear-btn:active {
     transform: scale(0.98);
 }
 </style>
@@ -65,12 +99,25 @@ button:active {
 
 <body>
 
+<div class="color-picker">
+    <button class="color-btn btn-blue active" onclick="setColor('blue', this)" aria-label="Blauw"></button>
+    <button class="color-btn btn-green" onclick="setColor('green', this)" aria-label="Groen"></button>
+    <button class="color-btn btn-red" onclick="setColor('red', this)" aria-label="Rood"></button>
+</div>
+
 <div id="grid" class="grid"></div>
 
-<button onclick="clearGrid()">Wissen</button>
+<button class="clear-btn" onclick="clearGrid()">Wissen</button>
 
 <script>
 const grid = document.getElementById("grid");
+let currentColor = "blue";
+
+function setColor(color, btnElement) {
+    currentColor = color;
+    document.querySelectorAll(".color-btn").forEach(btn => btn.classList.remove("active"));
+    btnElement.classList.add("active");
+}
 
 for (let row = 0; row < 9; row++) {
     for (let col = 0; col < 9; col++) {
@@ -92,7 +139,14 @@ for (let row = 0; row < 9; row++) {
         }
 
         cell.addEventListener("click", () => {
-            cell.classList.toggle("selected");
+            if (cell.classList.contains(currentColor)) {
+                // Als het vakje al de gekozen kleur heeft, maak hem weer wit
+                cell.classList.remove("blue", "green", "red");
+            } else {
+                // Vervang eventuele oude kleur door de gekozen kleur
+                cell.classList.remove("blue", "green", "red");
+                cell.classList.add(currentColor);
+            }
         });
 
         grid.appendChild(cell);
@@ -101,7 +155,7 @@ for (let row = 0; row < 9; row++) {
 
 function clearGrid() {
     document.querySelectorAll(".cell").forEach(cell => {
-        cell.classList.remove("selected");
+        cell.classList.remove("blue", "green", "red");
     });
 }
 </script>
