@@ -4,170 +4,170 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Sudoku 15★ Kladblok</title>
-
-<meta name="theme-color" content="#1e293b">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Sudoku Kladblok">
-
 <style>
 * {
-    box-sizing: border-box;
-    -webkit-tap-highlight-color: transparent;
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
-    margin: 0;
-    padding: 12px 8px 28px;
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    background: #f1f5f9;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
-    color: #0f172a;
+  margin: 0;
+  padding: 12px 8px 28px;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: #f1f5f9;
+  font-family: Arial, Helvetica, sans-serif;
+  color: #0f172a;
+}
+
+#errorBox {
+  display: none;
+  width: 100%;
+  max-width: 460px;
+  background: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #ef4444;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 13px;
+  margin-bottom: 10px;
+  word-break: break-word;
 }
 
 .toolbar {
-    width: 100%;
-    max-width: 460px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    margin-bottom: 12px;
+  width: 100%;
+  max-width: 460px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 12px;
 }
 
-/* Cijferlagen 1-9 + Alles */
 .layer-bar {
-    display: grid;
-    grid-template-columns: repeat(10, 1fr);
-    gap: 4px;
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 4px;
 }
 
 .layer-btn {
-    padding: 8px 0;
-    font-size: 13px;
-    font-weight: 700;
-    border: 1.5px solid #cbd5e1;
-    border-radius: 8px;
-    background: #ffffff;
-    color: #334155;
-    cursor: pointer;
-    position: relative;
+  padding: 8px 0;
+  font-size: 13px;
+  font-weight: bold;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #334155;
+  cursor: pointer;
+  position: relative;
 }
 
 .layer-btn.has-data::after {
-    content: "";
-    position: absolute;
-    bottom: 2px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 5px;
-    height: 5px;
-    border-radius: 50%;
-    background: #3b82f6;
+  content: "";
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #2563eb;
 }
 
 .layer-btn.active {
-    background: #0f172a;
-    border-color: #0f172a;
-    color: #ffffff;
+  background: #0f172a;
+  border-color: #0f172a;
+  color: #ffffff;
 }
 
-.layer-btn.active.has-data::after {
-    background: #38bdf8;
-}
-
-/* Modus & Acties rij */
 .mode-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 6px;
-    flex-wrap: wrap;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
 }
 
 .pill-group {
-    display: flex;
-    background: #e2e8f0;
-    padding: 3px;
-    border-radius: 10px;
-    gap: 3px;
+  display: flex;
+  background: #e2e8f0;
+  padding: 3px;
+  border-radius: 10px;
+  gap: 3px;
 }
 
 .pill-btn {
-    padding: 6px 10px;
-    font-size: 13px;
-    font-weight: 700;
-    border: none;
-    border-radius: 7px;
-    background: transparent;
-    color: #475569;
-    cursor: pointer;
+  padding: 6px 10px;
+  font-size: 13px;
+  font-weight: bold;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: #475569;
+  cursor: pointer;
 }
 
 .pill-btn.active {
-    background: #ffffff;
-    color: #0f172a;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
 }
 
 .action-btn {
-    padding: 7px 10px;
-    font-size: 13px;
-    font-weight: 600;
-    border: 1.5px solid #cbd5e1;
-    border-radius: 8px;
-    background: #ffffff;
-    color: #1e293b;
-    cursor: pointer;
+  padding: 7px 10px;
+  font-size: 13px;
+  font-weight: bold;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #1e293b;
+  cursor: pointer;
 }
 
 .action-btn:disabled {
-    opacity: 0.4;
-    cursor: default;
+  opacity: 0.4;
+  cursor: default;
 }
 
 .action-btn.active-toggle {
-    background: #1e293b;
-    border-color: #1e293b;
-    color: #ffffff;
+  background: #1e293b;
+  border-color: #1e293b;
+  color: #ffffff;
 }
 
-/* Kleurenpalet & Tools */
 .palette-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .color-picker {
-    display: flex;
-    gap: 8px;
-    align-items: center;
+  display: flex;
+  gap: 8px;
+  align-items: center;
 }
 
 .tool-btn {
-    width: 38px;
-    height: 38px;
-    border-radius: 50%;
-    border: 2.5px solid transparent;
-    cursor: pointer;
-    padding: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-weight: 800;
-    font-size: 16px;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.12);
-    background: #ffffff;
-    color: #1e293b;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 2.5px solid transparent;
+  cursor: pointer;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+  font-size: 16px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.12);
+  background: #ffffff;
+  color: #1e293b;
 }
 
 .tool-btn.active {
-    border-color: #0f172a;
-    transform: scale(1.08);
+  border-color: #0f172a;
+  transform: scale(1.08);
 }
 
 .btn-blue { background: #3b82f6; }
@@ -177,82 +177,85 @@ body {
 .btn-blocked { background: #94a3b8; color: #ffffff; font-size: 12px; }
 .btn-elim { background: #ffffff; border: 1.5px solid #cbd5e1; color: #dc2626; }
 
-/* Cijferkiezer */
 .digit-pad {
-    display: none;
-    grid-template-columns: repeat(10, 1fr);
-    gap: 4px;
+  display: none;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 4px;
 }
 
 .digit-pad.visible {
-    display: grid;
+  display: grid;
 }
 
 .digit-btn {
-    padding: 8px 0;
-    font-size: 15px;
-    font-weight: 700;
-    border: 1.5px solid #cbd5e1;
-    border-radius: 8px;
-    background: #ffffff;
-    color: #0f172a;
-    cursor: pointer;
+  padding: 8px 0;
+  font-size: 15px;
+  font-weight: bold;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #0f172a;
+  cursor: pointer;
 }
 
 .digit-btn.active {
-    background: #2563eb;
-    border-color: #2563eb;
-    color: #ffffff;
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
 }
 
 .digit-btn.definite-mode.active {
-    background: #0f172a;
-    border-color: #0f172a;
-    color: #ffffff;
+  background: #0f172a;
+  border-color: #0f172a;
+  color: #ffffff;
 }
 
 .digit-btn.strike-mode.active {
-    background: #dc2626;
-    border-color: #dc2626;
+  background: #dc2626;
+  border-color: #dc2626;
 }
 
 .digit-btn.hidden-strike {
-    display: none;
+  display: none;
 }
 
-/* Sudoku Raster */
 .grid {
-    display: grid;
-    grid-template-columns: repeat(9, minmax(32px, min(10.2vw, 48px)));
-    grid-template-rows: repeat(9, minmax(32px, min(10.2vw, 48px)));
-    background: #ffffff;
-    border: 3px solid #0f172a;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  display: grid;
+  grid-template-columns: repeat(9, 40px);
+  grid-template-rows: repeat(9, 40px);
+  background: #ffffff;
+  border: 3px solid #0f172a;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+@media (max-width: 400px) {
+  .grid {
+    grid-template-columns: repeat(9, 36px);
+    grid-template-rows: repeat(9, 36px);
+  }
 }
 
 .cell {
-    border: 1px solid #cbd5e1;
-    background: #ffffff;
-    cursor: pointer;
-    user-select: none;
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  cursor: pointer;
+  user-select: none;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
 }
 
 .cell.thick-right { border-right: 3px solid #0f172a; }
 .cell.thick-bottom { border-bottom: 3px solid #0f172a; }
 
-/* Enkele kleuren */
 .cell[data-colors="blue"] { background: #60a5fa; }
 .cell[data-colors="green"] { background: #4ade80; }
 .cell[data-colors="red"] { background: #f87171; }
 .cell[data-colors="amber"] { background: #fbbf24; }
 .cell[data-blocked="true"] { background: #cbd5e1; }
 
-/* 2-kleuren combinaties (diagonaal) */
 .cell[data-colors="blue,green"] { background: linear-gradient(135deg, #60a5fa 50%, #4ade80 50%); }
 .cell[data-colors="blue,red"] { background: linear-gradient(135deg, #60a5fa 50%, #f87171 50%); }
 .cell[data-colors="blue,amber"] { background: linear-gradient(135deg, #60a5fa 50%, #fbbf24 50%); }
@@ -260,90 +263,79 @@ body {
 .cell[data-colors="green,amber"] { background: linear-gradient(135deg, #4ade80 50%, #fbbf24 50%); }
 .cell[data-colors="red,amber"] { background: linear-gradient(135deg, #f87171 50%, #fbbf24 50%); }
 
-/* Definitief cijfer in het vakje */
 .definite-num {
-    font-size: clamp(18px, 6vw, 28px);
-    font-weight: 800;
-    color: #0f172a;
-    line-height: 1;
-    z-index: 3;
-    pointer-events: none;
-    text-shadow: 0 0 4px rgba(255, 255, 255, 0.8);
+  font-size: 22px;
+  font-weight: bold;
+  color: #0f172a;
+  line-height: 1;
+  z-index: 3;
+  pointer-events: none;
 }
 
-/* Eliminatiekruisje */
 .cell[data-elim="true"]::before {
-    content: "✕";
-    position: absolute;
-    font-size: clamp(18px, 5.5vw, 26px);
-    font-weight: 800;
-    color: rgba(185, 28, 28, 0.85);
-    pointer-events: none;
-    z-index: 2;
+  content: "X";
+  position: absolute;
+  font-size: 20px;
+  font-weight: bold;
+  color: #b91c1c;
+  pointer-events: none;
+  z-index: 2;
 }
 
-/* Overzicht stipjes bij 'Alles' laag */
 .layer-dots {
-    position: absolute;
-    bottom: 2px;
-    left: 2px;
-    right: 2px;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 1px;
-    font-size: 8px;
-    font-weight: 800;
-    line-height: 1;
-    color: #0f172a;
-    pointer-events: none;
+  position: absolute;
+  bottom: 1px;
+  left: 2px;
+  right: 2px;
+  font-size: 8px;
+  font-weight: bold;
+  line-height: 1;
+  color: #0f172a;
+  pointer-events: none;
 }
 
-/* 3x3 Mini-raster voor potloodcijfers */
 .notes-grid {
-    width: 100%;
-    height: 100%;
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    grid-template-rows: repeat(3, 1fr);
-    padding: 1px;
-    pointer-events: none;
-    z-index: 1;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  pointer-events: none;
+  z-index: 1;
 }
 
 .note-num {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: clamp(8px, 2.5vw, 11px);
-    font-weight: 700;
-    color: #0f172a;
-    line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  font-weight: bold;
+  color: #0f172a;
+  line-height: 1;
 }
 
 .note-num.struck {
-    color: #dc2626;
-    text-decoration: line-through;
-    text-decoration-thickness: 2px;
+  color: #dc2626;
+  text-decoration: line-through;
 }
 
-/* Onderste knoppen: Snapshot & Wissen */
 .controls-bottom {
-    width: 100%;
-    max-width: 460px;
-    margin-top: 14px;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    justify-content: center;
+  width: 100%;
+  max-width: 460px;
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
 }
 
 .btn-bottom {
-    padding: 10px 14px;
-    font-size: 14px;
-    font-weight: 600;
-    border: none;
-    border-radius: 8px;
-    cursor: pointer;
+  padding: 10px 14px;
+  font-size: 14px;
+  font-weight: bold;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
 }
 
 .btn-save { background: #0f172a; color: #ffffff; }
@@ -353,321 +345,494 @@ body {
 .btn-clear-all { background: #fee2e2; color: #b91c1c; }
 </style>
 </head>
-
 <body>
 
+<div id="errorBox"></div>
+
 <div class="toolbar">
-    <div class="layer-bar" id="layerBar"></div>
+  <div class="layer-bar" id="layerBar"></div>
 
-    <div class="mode-row">
-        <div class="pill-group">
-            <button type="button" id="modeColorBtn" class="pill-btn active">Kleuren</button>
-            <button type="button" id="modeNoteBtn" class="pill-btn">Potlood</button>
-            <button type="button" id="modeDefiniteBtn" class="pill-btn">Definitief</button>
-        </div>
-
-        <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            <button type="button" id="autoStrikeBtn" class="action-btn active-toggle" title="Streep cijfer automatisch door in rij, kolom en blok bij definitief invullen">Auto-kruis: aan</button>
-            <button type="button" id="dualModeBtn" class="action-btn">2-kleur: uit</button>
-            <button type="button" id="undoBtn" class="action-btn" disabled>↶ Undo</button>
-        </div>
+  <div class="mode-row">
+    <div class="pill-group">
+      <button type="button" id="modeColorBtn" class="pill-btn active">Kleuren</button>
+      <button type="button" id="modeNoteBtn" class="pill-btn">Potlood</button>
+      <button type="button" id="modeDefiniteBtn" class="pill-btn">Definitief</button>
     </div>
 
-    <div class="palette-row" id="colorPaletteRow">
-        <div class="color-picker">
-            <button type="button" class="tool-btn btn-blue active" data-tool="blue" aria-label="Blauw"></button>
-            <button type="button" class="tool-btn btn-green" data-tool="green" aria-label="Groen"></button>
-            <button type="button" class="tool-btn btn-red" data-tool="red" aria-label="Rood"></button>
-            <button type="button" class="tool-btn btn-amber" data-tool="amber" aria-label="Geel"></button>
-            <button type="button" class="tool-btn btn-elim" data-tool="elim" aria-label="Eliminatie">✕</button>
-            <button type="button" class="tool-btn btn-blocked" data-tool="blocked" aria-label="Bezet vakje">■</button>
-        </div>
+    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+      <button type="button" id="autoStrikeBtn" class="action-btn active-toggle">Auto-kruis: aan</button>
+      <button type="button" id="dualModeBtn" class="action-btn">2-kleur: uit</button>
+      <button type="button" id="undoBtn" class="action-btn" disabled>Undo</button>
     </div>
+  </div>
 
-    <div class="digit-pad" id="digitPad"></div>
+  <div class="palette-row" id="colorPaletteRow">
+    <div class="color-picker">
+      <button type="button" class="tool-btn btn-blue active" data-tool="blue" aria-label="Blauw"></button>
+      <button type="button" class="tool-btn btn-green" data-tool="green" aria-label="Groen"></button>
+      <button type="button" class="tool-btn btn-red" data-tool="red" aria-label="Rood"></button>
+      <button type="button" class="tool-btn btn-amber" data-tool="amber" aria-label="Geel"></button>
+      <button type="button" class="tool-btn btn-elim" data-tool="elim" aria-label="Eliminatie">X</button>
+      <button type="button" class="tool-btn btn-blocked" data-tool="blocked" aria-label="Bezet vakje">B</button>
+    </div>
+  </div>
+
+  <div class="digit-pad" id="digitPad"></div>
 </div>
 
 <div id="grid" class="grid"></div>
 
 <div class="controls-bottom">
-    <button type="button" id="saveBtn" class="btn-bottom btn-save">📌 Punt opslaan</button>
-    <button type="button" id="restoreBtn" class="btn-bottom btn-restore" disabled>↩ Herstel punt</button>
-    <button type="button" id="clearLayerBtn" class="btn-bottom btn-clear-layer">Laag wissen</button>
-    <button type="button" id="clearAllBtn" class="btn-bottom btn-clear-all">Alles wissen</button>
+  <button type="button" id="saveBtn" class="btn-bottom btn-save">Punt opslaan</button>
+  <button type="button" id="restoreBtn" class="btn-bottom btn-restore" disabled>Herstel punt</button>
+  <button type="button" id="clearLayerBtn" class="btn-bottom btn-clear-layer">Laag wissen</button>
+  <button type="button" id="clearAllBtn" class="btn-bottom btn-clear-all">Alles wissen</button>
 </div>
 
 <script>
+window.onerror = function (msg, url, line) {
+  var box = document.getElementById("errorBox");
+  if (box) {
+    box.style.display = "block";
+    box.textContent = "Fout (regel " + line + "): " + msg;
+  }
+};
+
 (function () {
-    const STORAGE_KEY = "sudoku_15star_scratchpad_v4";
-    const colorOrder = ["blue", "green", "red", "amber"];
+  var STORAGE_KEY = "sudoku_15star_scratchpad_v5";
+  var COLOR_ORDER = ["blue", "green", "red", "amber"];
 
-    function createEmptyState() {
-        return Array.from({ length: 81 }, function () {
-            return {
-                blocked: false,
-                definite: null,
-                notes: {},
-                layers: {}
-            };
+  function createEmptyState() {
+    var arr = [];
+    for (var i = 0; i < 81; i++) {
+      arr.push({
+        blocked: false,
+        definite: null,
+        notes: {},
+        layers: {}
+      });
+    }
+    return arr;
+  }
+
+  var state = createEmptyState();
+  var history = [];
+  var snapshot = null;
+
+  var activeLayer = "1";
+  var inputMode = "color";
+  var currentTool = "blue";
+  var dualMode = false;
+  var autoStrike = true;
+  var activeDigit = "1";
+  var noteStrikeMode = false;
+
+  var gridEl = document.getElementById("grid");
+  var layerBarEl = document.getElementById("layerBar");
+  var digitPadEl = document.getElementById("digitPad");
+  var undoBtn = document.getElementById("undoBtn");
+  var restoreBtn = document.getElementById("restoreBtn");
+  var dualModeBtn = document.getElementById("dualModeBtn");
+  var autoStrikeBtn = document.getElementById("autoStrikeBtn");
+
+  function loadFromStorage() {
+    try {
+      var raw = window.localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      var parsed = JSON.parse(raw);
+      if (!parsed || parsed.length !== 81) return;
+      var next = [];
+      for (var i = 0; i < 81; i++) {
+        var c = parsed[i] || {};
+        next.push({
+          blocked: Boolean(c.blocked),
+          definite: c.definite ? String(c.definite) : null,
+          notes: c.notes && typeof c.notes === "object" ? c.notes : {},
+          layers: c.layers && typeof c.layers === "object" ? c.layers : {}
         });
+      }
+      state = next;
+    } catch (e) {}
+  }
+
+  function saveToStorage() {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (e) {}
+  }
+
+  function pushHistory() {
+    history.push(JSON.stringify(state));
+    if (history.length > 50) history.shift();
+    undoBtn.disabled = false;
+  }
+
+  function undo() {
+    if (history.length === 0) return;
+    state = JSON.parse(history.pop());
+    undoBtn.disabled = history.length === 0;
+    saveToStorage();
+    renderAll();
+  }
+
+  function saveSnapshot() {
+    snapshot = JSON.stringify(state);
+    restoreBtn.disabled = false;
+    restoreBtn.textContent = "Herstel punt (opgeslagen)";
+    setTimeout(function () {
+      restoreBtn.textContent = "Herstel punt";
+    }, 1200);
+  }
+
+  function restoreSnapshot() {
+    if (!snapshot) return;
+    pushHistory();
+    state = JSON.parse(snapshot);
+    saveToStorage();
+    renderAll();
+  }
+
+  function buildLayerBar() {
+    layerBarEl.innerHTML = "";
+    var layers = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "all"];
+    for (var i = 0; i < layers.length; i++) {
+      (function (l) {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "layer-btn" + (activeLayer === l ? " active" : "");
+        btn.setAttribute("data-layer", l);
+        btn.textContent = l === "all" ? "Alles" : l;
+        btn.addEventListener("click", function () {
+          activeLayer = l;
+          if (l !== "all") activeDigit = l;
+          updateDigitPadUI();
+          renderAll();
+        });
+        layerBarEl.appendChild(btn);
+      })(layers[i]);
     }
+  }
 
-    let state = createEmptyState();
-    let history = [];
-    let snapshot = null;
+  function buildDigitPad() {
+    digitPadEl.innerHTML = "";
+    for (var d = 1; d <= 9; d++) {
+      (function (digitStr) {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "digit-btn";
+        btn.setAttribute("data-digit", digitStr);
+        btn.textContent = digitStr;
+        btn.addEventListener("click", function () {
+          activeDigit = digitStr;
+          updateDigitPadUI();
+        });
+        digitPadEl.appendChild(btn);
+      })(String(d));
+    }
+    var strikeBtn = document.createElement("button");
+    strikeBtn.type = "button";
+    strikeBtn.className = "digit-btn strike-mode";
+    strikeBtn.id = "noteStrikeBtn";
+    strikeBtn.textContent = "X";
+    strikeBtn.addEventListener("click", function () {
+      noteStrikeMode = !noteStrikeMode;
+      updateDigitPadUI();
+    });
+    digitPadEl.appendChild(strikeBtn);
+    updateDigitPadUI();
+  }
 
-    let activeLayer = "1";
-    let inputMode = "color";
-    let currentTool = "blue";
-    let dualMode = false;
-    let autoStrike = true;
-    let activeDigit = "1";
-    let noteStrikeMode = false;
+  function updateDigitPadUI() {
+    var dBtns = document.querySelectorAll(".digit-btn[data-digit]");
+    for (var i = 0; i < dBtns.length; i++) {
+      var b = dBtns[i];
+      var isAct = b.getAttribute("data-digit") === activeDigit;
+      b.className = "digit-btn" + (isAct ? " active" : "") + (inputMode === "definite" ? " definite-mode" : "");
+    }
+    var strikeBtn = document.getElementById("noteStrikeBtn");
+    if (strikeBtn) {
+      strikeBtn.className = "digit-btn strike-mode" + (noteStrikeMode ? " active" : "") + (inputMode !== "note" ? " hidden-strike" : "");
+    }
+  }
 
-    const gridEl = document.getElementById("grid");
-    const layerBarEl = document.getElementById("layerBar");
-    const digitPadEl = document.getElementById("digitPad");
-    const undoBtn = document.getElementById("undoBtn");
-    const restoreBtn = document.getElementById("restoreBtn");
-    const dualModeBtn = document.getElementById("dualModeBtn");
-    const autoStrikeBtn = document.getElementById("autoStrikeBtn");
+  function setInputMode(mode) {
+    inputMode = mode;
+    document.getElementById("modeColorBtn").className = "pill-btn" + (mode === "color" ? " active" : "");
+    document.getElementById("modeNoteBtn").className = "pill-btn" + (mode === "note" ? " active" : "");
+    document.getElementById("modeDefiniteBtn").className = "pill-btn" + (mode === "definite" ? " active" : "");
 
-    function loadFromStorage() {
-        try {
-            const raw = window.localStorage.getItem(STORAGE_KEY);
-            if (!raw) return;
-            const parsed = JSON.parse(raw);
-            if (!Array.isArray(parsed) || parsed.length !== 81) return;
-            state = parsed.map(function (cell) {
-                return {
-                    blocked: Boolean(cell && cell.blocked),
-                    definite: cell && cell.definite ? String(cell.definite) : null,
-                    notes: cell && cell.notes && typeof cell.notes === "object" ? cell.notes : {},
-                    layers: cell && cell.layers && typeof cell.layers === "object" ? cell.layers : {}
-                };
-            });
-        } catch (err) {
-            state = createEmptyState();
+    document.getElementById("colorPaletteRow").style.display = mode === "color" ? "flex" : "none";
+    digitPadEl.className = "digit-pad" + (mode === "note" || mode === "definite" ? " visible" : "");
+    dualModeBtn.style.visibility = mode === "color" ? "visible" : "hidden";
+
+    updateDigitPadUI();
+  }
+
+  function strikeDigitInPeers(cellIdx, digit) {
+    var row = Math.floor(cellIdx / 9);
+    var col = cellIdx % 9;
+    var boxRow = Math.floor(row / 3) * 3;
+    var boxCol = Math.floor(col / 3) * 3;
+
+    for (var i = 0; i < 81; i++) {
+      if (i === cellIdx) continue;
+      var r = Math.floor(i / 9);
+      var c = i % 9;
+      var sameRow = r === row;
+      var sameCol = c === col;
+      var sameBox = r >= boxRow && r < boxRow + 3 && c >= boxCol && c < boxCol + 3;
+
+      if ((sameRow || sameCol || sameBox) && !state[i].blocked && !state[i].definite) {
+        if (state[i].notes[digit]) {
+          state[i].notes[digit] = "struck";
         }
+      }
     }
+  }
 
-    function saveToStorage() {
-        try {
-            window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        } catch (err) {}
-    }
+  function handleCellClick(idx) {
+    var cellData = state[idx];
 
-    function pushHistory() {
-        history.push(JSON.stringify(state));
-        if (history.length > 50) history.shift();
-        undoBtn.disabled = false;
-    }
-
-    function undo() {
-        if (history.length === 0) return;
-        state = JSON.parse(history.pop());
-        undoBtn.disabled = history.length === 0;
-        saveToStorage();
-        renderAll();
-    }
-
-    function saveSnapshot() {
-        snapshot = JSON.stringify(state);
-        restoreBtn.disabled = false;
-        restoreBtn.textContent = "↩ Herstel punt ✓";
-        setTimeout(function () {
-            restoreBtn.textContent = "↩ Herstel punt";
-        }, 1200);
-    }
-
-    function restoreSnapshot() {
-        if (!snapshot) return;
+    if (inputMode === "definite") {
+      if (cellData.blocked) return;
+      pushHistory();
+      if (cellData.definite === activeDigit) {
+        cellData.definite = null;
+      } else {
+        cellData.definite = activeDigit;
+        cellData.notes = {};
+        if (autoStrike) {
+          strikeDigitInPeers(idx, activeDigit);
+        }
+      }
+    } else if (inputMode === "note") {
+      if (cellData.blocked) return;
+      pushHistory();
+      var curNote = cellData.notes[activeDigit];
+      if (!noteStrikeMode) {
+        if (curNote === "on") delete cellData.notes[activeDigit];
+        else cellData.notes[activeDigit] = "on";
+      } else {
+        if (curNote === "struck") cellData.notes[activeDigit] = "on";
+        else cellData.notes[activeDigit] = "struck";
+      }
+    } else {
+      if (currentTool === "blocked") {
         pushHistory();
-        state = JSON.parse(snapshot);
-        saveToStorage();
-        renderAll();
-    }
-
-    function buildLayerBar() {
-        layerBarEl.innerHTML = "";
-        const layers = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "all"];
-        layers.forEach(function (l) {
-            const btn = document.createElement("button");
-            btn.type = "button";
-            btn.className = "layer-btn" + (activeLayer === l ? " active" : "");
-            btn.dataset.layer = l;
-            btn.textContent = l === "all" ? "Alles" : l;
-            btn.addEventListener("click", function () {
-                activeLayer = l;
-                if (l !== "all") activeDigit = l;
-                updateDigitPadUI();
-                renderAll();
-            });
-            layerBarEl.appendChild(btn);
-        });
-    }
-
-    function buildDigitPad() {
-        digitPadEl.innerHTML = "";
-        for (let d = 1; d <= 9; d++) {
-            const btn = document.createElement("button");
-            btn.type = "button";
-            btn.className = "digit-btn";
-            btn.dataset.digit = String(d);
-            btn.textContent = String(d);
-            btn.addEventListener("click", function () {
-                activeDigit = String(d);
-                updateDigitPadUI();
-            });
-            digitPadEl.appendChild(btn);
+        cellData.blocked = !cellData.blocked;
+      } else {
+        if (cellData.blocked) return;
+        pushHistory();
+        if (!cellData.layers[activeLayer]) {
+          cellData.layers[activeLayer] = { colors: [], elim: false };
         }
-        const strikeBtn = document.createElement("button");
-        strikeBtn.type = "button";
-        strikeBtn.className = "digit-btn strike-mode";
-        strikeBtn.id = "noteStrikeBtn";
-        strikeBtn.textContent = "✕";
-        strikeBtn.title = "Kandidaat doorstrepen";
-        strikeBtn.addEventListener("click", function () {
-            noteStrikeMode = !noteStrikeMode;
-            updateDigitPadUI();
-        });
-        digitPadEl.appendChild(strikeBtn);
-        updateDigitPadUI();
-    }
+        var layerObj = cellData.layers[activeLayer];
 
-    function updateDigitPadUI() {
-        document.querySelectorAll(".digit-btn[data-digit]").forEach(function (btn) {
-            btn.classList.toggle("active", btn.dataset.digit === activeDigit);
-            btn.classList.toggle("definite-mode", inputMode === "definite");
-        });
-        const strikeBtn = document.getElementById("noteStrikeBtn");
-        if (strikeBtn) {
-            strikeBtn.classList.toggle("active", noteStrikeMode);
-            strikeBtn.classList.toggle("hidden-strike", inputMode !== "note");
-        }
-    }
-
-    function setInputMode(mode) {
-        inputMode = mode;
-        document.getElementById("modeColorBtn").classList.toggle("active", mode === "color");
-        document.getElementById("modeNoteBtn").classList.toggle("active", mode === "note");
-        document.getElementById("modeDefiniteBtn").classList.toggle("active", mode === "definite");
-
-        document.getElementById("colorPaletteRow").style.display = mode === "color" ? "flex" : "none";
-        digitPadEl.classList.toggle("visible", mode === "note" || mode === "definite");
-        dualModeBtn.style.visibility = mode === "color" ? "visible" : "hidden";
-
-        updateDigitPadUI();
-    }
-
-    function strikeDigitInPeers(cellIdx, digit) {
-        const row = Math.floor(cellIdx / 9);
-        const col = cellIdx % 9;
-        const boxRow = Math.floor(row / 3) * 3;
-        const boxCol = Math.floor(col / 3) * 3;
-
-        for (let i = 0; i < 81; i++) {
-            if (i === cellIdx) continue;
-            const r = Math.floor(i / 9);
-            const c = i % 9;
-            const inSameRow = r === row;
-            const inSameCol = c === col;
-            const inSameBox = r >= boxRow && r < boxRow + 3 && c >= boxCol && c < boxCol + 3;
-
-            if ((inSameRow || inSameCol || inSameBox) && !state[i].blocked && !state[i].definite) {
-                if (state[i].notes[digit]) {
-                    state[i].notes[digit] = "struck";
-                }
-            }
-        }
-    }
-
-    function handleCellClick(idx) {
-        const cellData = state[idx];
-
-        if (inputMode === "definite") {
-            if (cellData.blocked) return;
-            pushHistory();
-            if (cellData.definite === activeDigit) {
-                cellData.definite = null;
-            } else {
-                cellData.definite = activeDigit;
-                cellData.notes = {};
-                if (autoStrike) {
-                    strikeDigitInPeers(idx, activeDigit);
-                }
-            }
-        } else if (inputMode === "note") {
-            if (cellData.blocked) return;
-            pushHistory();
-            const current = cellData.notes[activeDigit];
-            if (!noteStrikeMode) {
-                if (current === "on") delete cellData.notes[activeDigit];
-                else cellData.notes[activeDigit] = "on";
-            } else {
-                if (current === "struck") cellData.notes[activeDigit] = "on";
-                else cellData.notes[activeDigit] = "struck";
-            }
+        if (currentTool === "elim") {
+          layerObj.elim = !layerObj.elim;
         } else {
-            if (currentTool === "blocked") {
-                pushHistory();
-                cellData.blocked = !cellData.blocked;
+          var cols = layerObj.colors ? layerObj.colors.slice() : [];
+          if (!dualMode) {
+            if (cols.length === 1 && cols[0] === currentTool) {
+              cols = [];
             } else {
-                if (cellData.blocked) return;
-                pushHistory();
-                if (!cellData.layers[activeLayer]) {
-                    cellData.layers[activeLayer] = { colors: [], elim: false };
-                }
-                const layerObj = cellData.layers[activeLayer];
-
-                if (currentTool === "elim") {
-                    layerObj.elim = !layerObj.elim;
-                } else {
-                    let cols = Array.isArray(layerObj.colors) ? layerObj.colors.slice() : [];
-                    if (!dualMode) {
-                        if (cols.length === 1 && cols[0] === currentTool) {
-                            cols = [];
-                        } else {
-                            cols = [currentTool];
-                        }
-                    } else {
-                        if (cols.includes(currentTool)) {
-                            cols = cols.filter(function (c) { return c !== currentTool; });
-                        } else {
-                            if (cols.length >= 2) cols.shift();
-                            cols.push(currentTool);
-                        }
-                    }
-                    layerObj.colors = colorOrder.filter(function (c) { return cols.includes(c); });
-                }
+              cols = [currentTool];
             }
+          } else {
+            var idxCol = cols.indexOf(currentTool);
+            if (idxCol !== -1) {
+              cols.splice(idxCol, 1);
+            } else {
+              if (cols.length >= 2) cols.shift();
+              cols.push(currentTool);
+            }
+          }
+          var ordered = [];
+          for (var o = 0; o < COLOR_ORDER.length; o++) {
+            if (cols.indexOf(COLOR_ORDER[o]) !== -1) {
+              ordered.push(COLOR_ORDER[o]);
+            }
+          }
+          layerObj.colors = ordered;
         }
-
-        saveToStorage();
-        renderAll();
+      }
     }
 
-    function buildGrid() {
-        gridEl.innerHTML = "";
-        for (let i = 0; i < 81; i++) {
-            const row = Math.floor(i / 9);
-            const col = i % 9;
-            const cell = document.createElement("button");
-            cell.type = "button";
-            cell.className = "cell";
-            cell.dataset.index = String(i);
-            cell.setAttribute("aria-label", "Rij " + (row + 1) + " kolom " + (col + 1));
+    saveToStorage();
+    renderAll();
+  }
 
-            if (col === 2 || col === 5) cell.classList.add("thick-right");
-            if (row === 2 || row === 5) cell.classList.add("thick-bottom");
+  function buildGrid() {
+    gridEl.innerHTML = "";
+    for (var i = 0; i < 81; i++) {
+      (function (index) {
+        var row = Math.floor(index / 9);
+        var col = index % 9;
+        var cell = document.createElement("button");
+        cell.type = "button";
+        var cls = "cell";
+        if (col === 2 || col === 5) cls += " thick-right";
+        if (row === 2 || row === 5) cls += " thick-bottom";
+        cell.className = cls;
+        cell.setAttribute("data-index", String(index));
 
-            cell.addEventListener("click", function () {
-                handleCellClick(i);
-            });
-            gridEl.appendChild(cell);
+        cell.addEventListener("click", function () {
+          handleCellClick(index);
+        });
+        gridEl.appendChild(cell);
+      })(i);
+    }
+  }
+
+  function layerHasData(cellData, layerKey) {
+    var ld = cellData.layers[layerKey];
+    return Boolean(ld && ((ld.colors && ld.colors.length > 0) || ld.elim));
+  }
+
+  function renderAll() {
+    var lBtns = document.querySelectorAll(".layer-btn");
+    for (var b = 0; b < lBtns.length; b++) {
+      var l = lBtns[b].getAttribute("data-layer");
+      var hasD = false;
+      for (var cIdx = 0; cIdx < 81; cIdx++) {
+        if (layerHasData(state[cIdx], l)) {
+          hasD = true;
+          break;
         }
+      }
+      lBtns[b].className = "layer-btn" + (l === activeLayer ? " active" : "") + (hasD ? " has-data" : "");
     }
 
-    function renderAll() {
-        document.querySelectorAll(".layer-btn").forEach(function (btn) {
-       
+    var cells = gridEl.children;
+    for (var i = 0; i < 81; i++) {
+      var cellEl = cells[i];
+      var cellData = state[i];
+      cellEl.innerHTML = "";
+      cellEl.removeAttribute("data-colors");
+      cellEl.removeAttribute("data-elim");
+      cellEl.removeAttribute("data-blocked");
+
+      if (cellData.blocked) {
+        cellEl.setAttribute("data-blocked", "true");
+        continue;
+      }
+
+      var layerObj = cellData.layers[activeLayer];
+      if (layerObj) {
+        if (layerObj.colors && layerObj.colors.length > 0) {
+          cellEl.setAttribute("data-colors", layerObj.colors.join(","));
+        }
+        if (layerObj.elim) {
+          cellEl.setAttribute("data-elim", "true");
+        }
+      }
+
+      if (activeLayer === "all") {
+        var markedDigits = [];
+        for (var d = 1; d <= 9; d++) {
+          if (layerHasData(cellData, String(d))) {
+            markedDigits.push(d);
+          }
+        }
+        if (markedDigits.length > 0) {
+          var badge = document.createElement("span");
+          badge.className = "layer-dots";
+          badge.textContent = markedDigits.join(" ");
+          cellEl.appendChild(badge);
+        }
+      }
+
+      if (cellData.definite) {
+        var defEl = document.createElement("span");
+        defEl.className = "definite-num";
+        defEl.textContent = cellData.definite;
+        cellEl.appendChild(defEl);
+        continue;
+      }
+
+      var hasNotes = false;
+      for (var k in cellData.notes) {
+        if (Object.prototype.hasOwnProperty.call(cellData.notes, k)) {
+          hasNotes = true;
+          break;
+        }
+      }
+      if (hasNotes) {
+        var notesGrid = document.createElement("div");
+        notesGrid.className = "notes-grid";
+        for (var n = 1; n <= 9; n++) {
+          var span = document.createElement("span");
+          var status = cellData.notes[String(n)];
+          span.className = "note-num" + (status === "struck" ? " struck" : "");
+          if (status) {
+            span.textContent = String(n);
+          }
+          notesGrid.appendChild(span);
+        }
+        cellEl.appendChild(notesGrid);
+      }
+    }
+  }
+
+  function bindControls() {
+    document.getElementById("modeColorBtn").addEventListener("click", function () { setInputMode("color"); });
+    document.getElementById("modeNoteBtn").addEventListener("click", function () { setInputMode("note"); });
+    document.getElementById("modeDefiniteBtn").addEventListener("click", function () { setInputMode("definite"); });
+
+    autoStrikeBtn.addEventListener("click", function () {
+      autoStrike = !autoStrike;
+      autoStrikeBtn.className = "action-btn" + (autoStrike ? " active-toggle" : "");
+      autoStrikeBtn.textContent = autoStrike ? "Auto-kruis: aan" : "Auto-kruis: uit";
+    });
+
+    dualModeBtn.addEventListener("click", function () {
+      dualMode = !dualMode;
+      dualModeBtn.className = "action-btn" + (dualMode ? " active-toggle" : "");
+      dualModeBtn.textContent = dualMode ? "2-kleur: aan" : "2-kleur: uit";
+    });
+
+    undoBtn.addEventListener("click", undo);
+
+    var toolBtns = document.querySelectorAll(".tool-btn[data-tool]");
+    for (var t = 0; t < toolBtns.length; t++) {
+      (function (btn) {
+        btn.addEventListener("click", function () {
+          currentTool = btn.getAttribute("data-tool");
+          for (var j = 0; j < toolBtns.length; j++) {
+            var baseCls = toolBtns[j].className.replace(/\s*active\b/g, "");
+            toolBtns[j].className = baseCls + (toolBtns[j] === btn ? " active" : "");
+          }
+        });
+      })(toolBtns[t]);
+    }
+
+    document.getElementById("saveBtn").addEventListener("click", saveSnapshot);
+    restoreBtn.addEventListener("click", restoreSnapshot);
+
+    document.getElementById("clearLayerBtn").addEventListener("click", function () {
+      pushHistory();
+      for (var i = 0; i < 81; i++) {
+        delete state[i].layers[activeLayer];
+      }
+      saveToStorage();
+      renderAll();
+    });
+
+    document.getElementById("clearAllBtn").addEventListener("click", function () {
+      pushHistory();
+      state = createEmptyState();
+      saveToStorage();
+      renderAll();
+    });
+  }
+
+  loadFromStorage();
+  buildLayerBar();
+  buildDigitPad();
+  buildGrid();
+  bindControls();
+  renderAll();
+})();
+</script>
+</body>
+</html>
