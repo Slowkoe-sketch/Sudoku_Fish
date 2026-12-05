@@ -45,6 +45,7 @@ body {
   margin-bottom: 12px;
 }
 
+/* Cijferlagen 1-9 + Alles */
 .layer-bar {
   display: grid;
   grid-template-columns: repeat(10, 1fr);
@@ -55,7 +56,7 @@ body {
   padding: 8px 0;
   font-size: 13px;
   font-weight: bold;
-  border: 1.5px solid #cbd5e1;
+  border: 2px solid #cbd5e1;
   border-radius: 8px;
   background: #ffffff;
   color: #334155;
@@ -72,13 +73,13 @@ body {
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: #2563eb;
+  background: currentColor;
 }
 
 .layer-btn.active {
-  background: #0f172a;
-  border-color: #0f172a;
-  color: #ffffff;
+  background: #0f172a !important;
+  border-color: #0f172a !important;
+  color: #ffffff !important;
 }
 
 .mode-row {
@@ -114,9 +115,15 @@ body {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
 }
 
+.action-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
 .action-btn {
-  padding: 7px 10px;
-  font-size: 13px;
+  padding: 6px 9px;
+  font-size: 12px;
   font-weight: bold;
   border: 1.5px solid #cbd5e1;
   border-radius: 8px;
@@ -191,7 +198,7 @@ body {
   padding: 8px 0;
   font-size: 15px;
   font-weight: bold;
-  border: 1.5px solid #cbd5e1;
+  border: 2px solid #cbd5e1;
   border-radius: 8px;
   background: #ffffff;
   color: #0f172a;
@@ -199,26 +206,28 @@ body {
 }
 
 .digit-btn.active {
-  background: #2563eb;
-  border-color: #2563eb;
-  color: #ffffff;
+  background: #2563eb !important;
+  border-color: #2563eb !important;
+  color: #ffffff !important;
 }
 
 .digit-btn.definite-mode.active {
-  background: #0f172a;
-  border-color: #0f172a;
-  color: #ffffff;
+  background: #0f172a !important;
+  border-color: #0f172a !important;
+  color: #ffffff !important;
 }
 
 .digit-btn.strike-mode.active {
-  background: #dc2626;
-  border-color: #dc2626;
+  background: #dc2626 !important;
+  border-color: #dc2626 !important;
+  color: #ffffff !important;
 }
 
 .digit-btn.hidden-strike {
   display: none;
 }
 
+/* Sudoku Raster */
 .grid {
   display: grid;
   grid-template-columns: repeat(9, 40px);
@@ -250,28 +259,31 @@ body {
 .cell.thick-right { border-right: 3px solid #0f172a; }
 .cell.thick-bottom { border-bottom: 3px solid #0f172a; }
 
-.cell[data-colors="blue"] { background: #60a5fa; }
-.cell[data-colors="green"] { background: #4ade80; }
-.cell[data-colors="red"] { background: #f87171; }
-.cell[data-colors="amber"] { background: #fbbf24; }
+.cell[data-colors="blue"] { background: #93c5fd; }
+.cell[data-colors="green"] { background: #86efac; }
+.cell[data-colors="red"] { background: #fca5a5; }
+.cell[data-colors="amber"] { background: #fcd34d; }
 .cell[data-blocked="true"] { background: #cbd5e1; }
 
-.cell[data-colors="blue,green"] { background: linear-gradient(135deg, #60a5fa 50%, #4ade80 50%); }
-.cell[data-colors="blue,red"] { background: linear-gradient(135deg, #60a5fa 50%, #f87171 50%); }
-.cell[data-colors="blue,amber"] { background: linear-gradient(135deg, #60a5fa 50%, #fbbf24 50%); }
-.cell[data-colors="green,red"] { background: linear-gradient(135deg, #4ade80 50%, #f87171 50%); }
-.cell[data-colors="green,amber"] { background: linear-gradient(135deg, #4ade80 50%, #fbbf24 50%); }
-.cell[data-colors="red,amber"] { background: linear-gradient(135deg, #f87171 50%, #fbbf24 50%); }
+.cell[data-colors="blue,green"] { background: linear-gradient(135deg, #93c5fd 50%, #86efac 50%); }
+.cell[data-colors="blue,red"] { background: linear-gradient(135deg, #93c5fd 50%, #fca5a5 50%); }
+.cell[data-colors="blue,amber"] { background: linear-gradient(135deg, #93c5fd 50%, #fcd34d 50%); }
+.cell[data-colors="green,red"] { background: linear-gradient(135deg, #86efac 50%, #fca5a5 50%); }
+.cell[data-colors="green,amber"] { background: linear-gradient(135deg, #86efac 50%, #fcd34d 50%); }
+.cell[data-colors="red,amber"] { background: linear-gradient(135deg, #fca5a5 50%, #fcd34d 50%); }
 
+/* Definitief cijfer in het vakje */
 .definite-num {
-  font-size: 22px;
-  font-weight: bold;
+  font-size: 23px;
+  font-weight: 800;
   color: #0f172a;
   line-height: 1;
   z-index: 3;
   pointer-events: none;
+  text-shadow: 0 0 3px #ffffff, 0 0 6px #ffffff;
 }
 
+/* Eliminatiekruisje */
 .cell[data-elim="true"]::before {
   content: "X";
   position: absolute;
@@ -308,15 +320,16 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 9px;
-  font-weight: bold;
+  font-size: 10px;
+  font-weight: 800;
   color: #0f172a;
   line-height: 1;
 }
 
 .note-num.struck {
-  color: #dc2626;
+  opacity: 0.55;
   text-decoration: line-through;
+  text-decoration-thickness: 2px;
 }
 
 .controls-bottom {
@@ -359,7 +372,8 @@ body {
       <button type="button" id="modeDefiniteBtn" class="pill-btn">Definitief</button>
     </div>
 
-    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+    <div class="action-row">
+      <button type="button" id="digitColorBtn" class="action-btn active-toggle">Cijferkleur: aan</button>
       <button type="button" id="autoStrikeBtn" class="action-btn active-toggle">Auto-kruis: aan</button>
       <button type="button" id="dualModeBtn" class="action-btn">2-kleur: uit</button>
       <button type="button" id="undoBtn" class="action-btn" disabled>Undo</button>
@@ -399,8 +413,21 @@ window.onerror = function (msg, url, line) {
 };
 
 (function () {
-  var STORAGE_KEY = "sudoku_15star_scratchpad_v5";
+  var STORAGE_KEY = "sudoku_15star_scratchpad_v6";
   var COLOR_ORDER = ["blue", "green", "red", "amber"];
+
+  // 9 vaste, goed onderscheidbare kleuren voor cijfers 1 t/m 9
+  var DIGIT_COLORS = {
+    "1": "#dc2626", // Rood
+    "2": "#2563eb", // Koningsblauw
+    "3": "#16a34a", // Groen
+    "4": "#d97706", // Oranje-goud
+    "5": "#9333ea", // Paars
+    "6": "#0891b2", // Cyaan / Petrol
+    "7": "#db2777", // Magenta / Roze
+    "8": "#4f46e5", // Indigo
+    "9": "#4d7c0f"  // Olijfgroen
+  };
 
   function createEmptyState() {
     var arr = [];
@@ -424,6 +451,7 @@ window.onerror = function (msg, url, line) {
   var currentTool = "blue";
   var dualMode = false;
   var autoStrike = true;
+  var useDigitColors = true;
   var activeDigit = "1";
   var noteStrikeMode = false;
 
@@ -434,6 +462,7 @@ window.onerror = function (msg, url, line) {
   var restoreBtn = document.getElementById("restoreBtn");
   var dualModeBtn = document.getElementById("dualModeBtn");
   var autoStrikeBtn = document.getElementById("autoStrikeBtn");
+  var digitColorBtn = document.getElementById("digitColorBtn");
 
   function loadFromStorage() {
     try {
@@ -546,8 +575,16 @@ window.onerror = function (msg, url, line) {
     var dBtns = document.querySelectorAll(".digit-btn[data-digit]");
     for (var i = 0; i < dBtns.length; i++) {
       var b = dBtns[i];
-      var isAct = b.getAttribute("data-digit") === activeDigit;
+      var dStr = b.getAttribute("data-digit");
+      var isAct = dStr === activeDigit;
       b.className = "digit-btn" + (isAct ? " active" : "") + (inputMode === "definite" ? " definite-mode" : "");
+      if (useDigitColors && !isAct && DIGIT_COLORS[dStr]) {
+        b.style.color = DIGIT_COLORS[dStr];
+        b.style.borderColor = DIGIT_COLORS[dStr];
+      } else {
+        b.style.color = "";
+        b.style.borderColor = "";
+      }
     }
     var strikeBtn = document.getElementById("noteStrikeBtn");
     if (strikeBtn) {
@@ -688,8 +725,7 @@ window.onerror = function (msg, url, line) {
     var ld = cellData.layers[layerKey];
     return Boolean(ld && ((ld.colors && ld.colors.length > 0) || ld.elim));
   }
-
-  function renderAll() {
+function renderAll() {
     var lBtns = document.querySelectorAll(".layer-btn");
     for (var b = 0; b < lBtns.length; b++) {
       var l = lBtns[b].getAttribute("data-layer");
@@ -701,6 +737,13 @@ window.onerror = function (msg, url, line) {
         }
       }
       lBtns[b].className = "layer-btn" + (l === activeLayer ? " active" : "") + (hasD ? " has-data" : "");
+      if (useDigitColors && l !== "all" && l !== activeLayer && DIGIT_COLORS[l]) {
+        lBtns[b].style.color = DIGIT_COLORS[l];
+        lBtns[b].style.borderColor = DIGIT_COLORS[l];
+      } else {
+        lBtns[b].style.color = "";
+        lBtns[b].style.borderColor = "";
+      }
     }
 
     var cells = gridEl.children;
@@ -746,6 +789,9 @@ window.onerror = function (msg, url, line) {
         var defEl = document.createElement("span");
         defEl.className = "definite-num";
         defEl.textContent = cellData.definite;
+        if (useDigitColors && DIGIT_COLORS[cellData.definite]) {
+          defEl.style.color = DIGIT_COLORS[cellData.definite];
+        }
         cellEl.appendChild(defEl);
         continue;
       }
@@ -761,11 +807,15 @@ window.onerror = function (msg, url, line) {
         var notesGrid = document.createElement("div");
         notesGrid.className = "notes-grid";
         for (var n = 1; n <= 9; n++) {
+          var nStr = String(n);
           var span = document.createElement("span");
-          var status = cellData.notes[String(n)];
+          var status = cellData.notes[nStr];
           span.className = "note-num" + (status === "struck" ? " struck" : "");
           if (status) {
-            span.textContent = String(n);
+            span.textContent = nStr;
+            if (useDigitColors && DIGIT_COLORS[nStr]) {
+              span.style.color = DIGIT_COLORS[nStr];
+            }
           }
           notesGrid.appendChild(span);
         }
@@ -778,6 +828,14 @@ window.onerror = function (msg, url, line) {
     document.getElementById("modeColorBtn").addEventListener("click", function () { setInputMode("color"); });
     document.getElementById("modeNoteBtn").addEventListener("click", function () { setInputMode("note"); });
     document.getElementById("modeDefiniteBtn").addEventListener("click", function () { setInputMode("definite"); });
+
+    digitColorBtn.addEventListener("click", function () {
+      useDigitColors = !useDigitColors;
+      digitColorBtn.className = "action-btn" + (useDigitColors ? " active-toggle" : "");
+      digitColorBtn.textContent = useDigitColors ? "Cijferkleur: aan" : "Cijferkleur: uit";
+      updateDigitPadUI();
+      renderAll();
+    });
 
     autoStrikeBtn.addEventListener("click", function () {
       autoStrike = !autoStrike;
@@ -835,4 +893,4 @@ window.onerror = function (msg, url, line) {
 })();
 </script>
 </body>
-</html>
+      </html>
