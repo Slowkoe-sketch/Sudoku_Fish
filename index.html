@@ -38,7 +38,7 @@ body {
     margin-bottom: 12px;
 }
 
-/* Cijferlagen 1-9 */
+/* Cijferlagen 1-9 + Alles */
 .layer-bar {
     display: grid;
     grid-template-columns: repeat(10, 1fr);
@@ -85,6 +85,7 @@ body {
     justify-content: space-between;
     align-items: center;
     gap: 6px;
+    flex-wrap: wrap;
 }
 
 .pill-group {
@@ -96,7 +97,7 @@ body {
 }
 
 .pill-btn {
-    padding: 6px 12px;
+    padding: 6px 10px;
     font-size: 13px;
     font-weight: 700;
     border: none;
@@ -113,7 +114,7 @@ body {
 }
 
 .action-btn {
-    padding: 7px 11px;
+    padding: 7px 10px;
     font-size: 13px;
     font-weight: 600;
     border: 1.5px solid #cbd5e1;
@@ -177,7 +178,7 @@ body {
 .btn-blocked { background: #94a3b8; color: white; font-size: 12px; }
 .btn-elim { background: #ffffff; border: 1.5px solid #cbd5e1; color: #dc2626; }
 
-/* Potloodcijfer-kiezer (alleen zichtbaar in Cijfermodus) */
+/* Cijferkiezer (zichtbaar in Potloodmodus en Definitiefmodus) */
 .digit-pad {
     display: none;
     grid-template-columns: repeat(10, 1fr);
@@ -205,9 +206,19 @@ body {
     color: white;
 }
 
+.digit-btn.definite-mode.active {
+    background: #0f172a;
+    border-color: #0f172a;
+    color: white;
+}
+
 .digit-btn.strike-mode.active {
     background: #dc2626;
     border-color: #dc2626;
+}
+
+.digit-btn.hidden-strike {
+    display: none;
 }
 
 /* Sudoku Raster */
@@ -244,6 +255,17 @@ body {
 .cell[data-colors="green,red"] { background: linear-gradient(135deg, #4ade80 50%, #f87171 50%); }
 .cell[data-colors="green,amber"] { background: linear-gradient(135deg, #4ade80 50%, #fbbf24 50%); }
 .cell[data-colors="red,amber"] { background: linear-gradient(135deg, #f87171 50%, #fbbf24 50%); }
+
+/* Definitief cijfer in het vakje */
+.definite-num {
+    font-size: min(6.2vw, 28px);
+    font-weight: 800;
+    color: #0f172a;
+    line-height: 1;
+    z-index: 3;
+    pointer-events: none;
+    text-shadow: 0 0 4px rgba(255, 255, 255, 0.75);
+}
 
 /* Eliminatiekruisje */
 .cell[data-elim="true"]::before {
@@ -338,10 +360,12 @@ body {
     <div class="mode-row">
         <div class="pill-group">
             <button id="modeColorBtn" class="pill-btn active" onclick="setInputMode('color')">Kleuren</button>
-            <button id="modeNoteBtn" class="pill-btn" onclick="setInputMode('note')">Potlood 1–9</button>
+            <button id="modeNoteBtn" class="pill-btn" onclick="setInputMode('note')">Potlood</button>
+            <button id="modeDefiniteBtn" class="pill-btn" onclick="setInputMode('definite')">Definitief</button>
         </div>
 
-        <div style="display:flex; gap:6px;">
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button id="autoStrikeBtn" class="action-btn active-toggle" onclick="toggleAutoStrike()" title="Streep cijfer automatisch door in rij, kolom en blok bij definitief invullen">Auto-kruis: aan</button>
             <button id="dualModeBtn" class="action-btn" onclick="toggleDualMode()">2-kleur: uit</button>
             <button id="undoBtn" class="action-btn" onclick="undo()" disabled>↶ Undo</button>
         </div>
@@ -359,7 +383,7 @@ body {
         </div>
     </div>
 
-    <!-- Cijferkiezer (zichtbaar in Potloodmodus) -->
+    <!-- Cijferkiezer (zichtbaar in Potlood- en Definitiefmodus) -->
     <div class="digit-pad" id="digitPad"></div>
 </div>
 
@@ -373,13 +397,13 @@ body {
 </div>
 
 <script>
-const STORAGE_KEY = "sudoku_15star_scratchpad_v1";
+const STORAGE_KEY = "sudoku_15star_scratchpad_v3";
 const colorOrder = ["blue", "green", "red", "amber"];
 
-// State: 81 vakjes. Per vakje: blocked, notes (1..9: 'on'|'struck'), layers ('all'|'1'..'9': { colors:[], elim:bool })
 function createEmptyState() {
     return Array.from({ length: 81 }, () => ({
         blocked: false,
+        definite: null,
         notes: {},
         layers: {}
     }));
@@ -389,11 +413,12 @@ let state = createEmptyState();
 let history = [];
 let snapshot = null;
 
-let activeLayer = "1"; // "all" of "1".."9"
-let inputMode = "color"; // "color" of "note"
-let currentTool = "blue"; // "blue","green","red","amber","elim","blocked"
+let activeLayer = "1";
+let inputMode = "color";
+let currentTool = "blue";
 let dualMode = false;
-let activeNoteDigit = "1";
+let autoStrike = true;
+let activeDigit = "1";
 let noteStrikeMode = false;
 
 const gridEl = document.getElementById("grid");
@@ -402,12 +427,20 @@ const digitPadEl = document.getElementById("digitPad");
 const undoBtn = document.getElementById("undoBtn");
 const restoreBtn = document.getElementById("restoreBtn");
 const dualModeBtn = document.getElementById("dualModeBtn");
+const autoStrikeBtn = document.getElementById("autoStrikeBtn");
 
-// Laad opgeslagen staat uit localStorage
 function loadFromStorage() {
     try {
         const saved = localStorage.getItem(STORAGE_KEY);
-        if (saved) state = JSON.parse(saved);
+        if (saved) {
+            const parsed = JSON.parse(saved);
+            state = parsed.map(cell => ({
+                blocked: Boolean(cell.blocked),
+                definite: cell.definite || null,
+                notes: cell.notes || {},
+                layers: cell.layers || {}
+            }));
+        }
     } catch (e) {}
 }
 
@@ -419,7 +452,7 @@ function saveToStorage() {
 
 function pushHistory() {
     history.push(JSON.stringify(state));
-    if (history.length > 40) history.shift();
+    if (history.length > 50) history.shift();
     undoBtn.disabled = false;
 }
 
@@ -446,7 +479,6 @@ function restoreSnapshot() {
     renderAll();
 }
 
-// Bouw bovenste laagknoppen (1..9 + Alles)
 function buildLayerBar() {
     layerBarEl.innerHTML = "";
     const layers = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "all"];
@@ -457,7 +489,7 @@ function buildLayerBar() {
         btn.textContent = l === "all" ? "Alles" : l;
         btn.onclick = () => {
             activeLayer = l;
-            if (l !== "all") activeNoteDigit = l;
+            if (l !== "all") activeDigit = l;
             updateDigitPadUI();
             renderAll();
         };
@@ -465,7 +497,6 @@ function buildLayerBar() {
     });
 }
 
-// Bouw potloodcijfer-knoppen (1..9 + Doorstrepen)
 function buildDigitPad() {
     digitPadEl.innerHTML = "";
     for (let d = 1; d <= 9; d++) {
@@ -474,7 +505,7 @@ function buildDigitPad() {
         btn.dataset.digit = String(d);
         btn.textContent = d;
         btn.onclick = () => {
-            activeNoteDigit = String(d);
+            activeDigit = String(d);
             updateDigitPadUI();
         };
         digitPadEl.appendChild(btn);
@@ -494,19 +525,27 @@ function buildDigitPad() {
 
 function updateDigitPadUI() {
     document.querySelectorAll(".digit-btn[data-digit]").forEach(btn => {
-        btn.classList.toggle("active", btn.dataset.digit === activeNoteDigit);
+        btn.classList.toggle("active", btn.dataset.digit === activeDigit);
+        btn.classList.toggle("definite-mode", inputMode === "definite");
     });
     const strikeBtn = document.getElementById("noteStrikeBtn");
-    if (strikeBtn) strikeBtn.classList.toggle("active", noteStrikeMode);
+    if (strikeBtn) {
+        strikeBtn.classList.toggle("active", noteStrikeMode);
+        strikeBtn.classList.toggle("hidden-strike", inputMode !== "note");
+    }
 }
 
 function setInputMode(mode) {
     inputMode = mode;
     document.getElementById("modeColorBtn").classList.toggle("active", mode === "color");
     document.getElementById("modeNoteBtn").classList.toggle("active", mode === "note");
+    document.getElementById("modeDefiniteBtn").classList.toggle("active", mode === "definite");
+
     document.getElementById("colorPaletteRow").style.display = mode === "color" ? "flex" : "none";
-    digitPadEl.classList.toggle("visible", mode === "note");
+    digitPadEl.classList.toggle("visible", mode === "note" || mode === "definite");
     dualModeBtn.style.visibility = mode === "color" ? "visible" : "hidden";
+
+    updateDigitPadUI();
 }
 
 function setTool(tool, btnEl) {
@@ -521,7 +560,34 @@ function toggleDualMode() {
     dualModeBtn.textContent = dualMode ? "2-kleur: aan" : "2-kleur: uit";
 }
 
-// Bouw het 9x9 raster
+function toggleAutoStrike() {
+    autoStrike = !autoStrike;
+    autoStrikeBtn.classList.toggle("active-toggle", autoStrike);
+    autoStrikeBtn.textContent = autoStrike ? "Auto-kruis: aan" : "Auto-kruis: uit";
+}
+
+function strikeDigitInPeers(cellIdx, digit) {
+    const row = Math.floor(cellIdx / 9);
+    const col = cellIdx % 9;
+    const boxRow = Math.floor(row / 3) * 3;
+    const boxCol = Math.floor(col / 3) * 3;
+
+    for (let i = 0; i < 81; i++) {
+        if (i === cellIdx) continue;
+        const r = Math.floor(i / 9);
+        const c = i % 9;
+        const inSameRow = r === row;
+        const inSameCol = c === col;
+        const inSameBox = r >= boxRow && r < boxRow + 3 && c >= boxCol && c < boxCol + 3;
+
+        if ((inSameRow || inSameCol || inSameBox) && !state[i].blocked && !state[i].definite) {
+            if (state[i].notes[digit]) {
+                state[i].notes[digit] = "struck";
+            }
+        }
+    }
+}
+
 function buildGrid() {
     gridEl.innerHTML = "";
     for (let i = 0; i < 81; i++) {
@@ -547,15 +613,26 @@ function handleCellClick(idx) {
     pushHistory();
     const cellData = state[idx];
 
-    if (inputMode === "note") {
+    if (inputMode === "definite") {
         if (cellData.blocked) return;
-        const current = cellData.notes[activeNoteDigit];
-        if (!noteStrikeMode) {
-            if (current === "on") delete cellData.notes[activeNoteDigit];
-            else cellData.notes[activeNoteDigit] = "on";
+        if (cellData.definite === activeDigit) {
+            cellData.definite = null;
         } else {
-            if (current === "struck") cellData.notes[activeNoteDigit] = "on";
-            else cellData.notes[activeNoteDigit] = "struck";
+            cellData.definite = activeDigit;
+            cellData.notes = {};
+            if (autoStrike) {
+                strikeDigitInPeers(idx, activeDigit);
+            }
+        }
+    } else if (inputMode === "note") {
+        if (cellData.blocked) return;
+        const current = cellData.notes[activeDigit];
+        if (!noteStrikeMode) {
+            if (current === "on") delete cellData.notes[activeDigit];
+            else cellData.notes[activeDigit] = "on";
+        } else {
+            if (current === "struck") cellData.notes[activeDigit] = "on";
+            else cellData.notes[activeDigit] = "struck";
         }
     } else {
         if (currentTool === "blocked") {
@@ -595,7 +672,6 @@ function handleCellClick(idx) {
 }
 
 function renderAll() {
-    // Update laag-indicatoren (puntje als laag data bevat)
     document.querySelectorAll(".layer-btn").forEach(btn => {
         const l = btn.dataset.layer;
         btn.classList.toggle("active", l === activeLayer);
@@ -606,7 +682,6 @@ function renderAll() {
         btn.classList.toggle("has-data", hasData);
     });
 
-    // Update alle 81 cellen
     const cells = gridEl.children;
     for (let i = 0; i < 81; i++) {
         const cellEl = cells[i];
@@ -618,80 +693,4 @@ function renderAll() {
 
         if (cellData.blocked) {
             cellEl.dataset.blocked = "true";
-            continue;
-        }
-
-        // Kleuren & eliminaties van actieve laag
-        const layerObj = cellData.layers[activeLayer];
-        if (layerObj) {
-            if (layerObj.colors && layerObj.colors.length > 0) {
-                cellEl.dataset.colors = layerObj.colors.join(",");
-            }
-            if (layerObj.elim) {
-                cellEl.dataset.elim = "true";
-            }
-        }
-
-        // In 'Alles'-laag: toon welke cijferlagen (1-9) op dit vakje gemarkeerd zijn
-        if (activeLayer === "all") {
-            const markedDigits = [];
-            for (let d = 1; d <= 9; d++) {
-                const ld = cellData.layers[String(d)];
-                if (ld && ((ld.colors && ld.colors.length > 0) || ld.elim)) {
-                    markedDigits.push(d);
-                }
-            }
-            if (markedDigits.length > 0) {
-                const badge = document.createElement("div");
-                badge.className = "layer-dots";
-                badge.textContent = markedDigits.join(" ");
-                cellEl.appendChild(badge);
-            }
-        }
-
-        // Potloodcijfers renderen
-        const noteKeys = Object.keys(cellData.notes);
-        if (noteKeys.length > 0) {
-            const notesGrid = document.createElement("div");
-            notesGrid.className = "notes-grid";
-            for (let d = 1; d <= 9; d++) {
-                const span = document.createElement("span");
-                span.className = "note-num";
-                const status = cellData.notes[String(d)];
-                if (status) {
-                    span.textContent = d;
-                    if (status === "struck") span.classList.add("struck");
-                }
-                notesGrid.appendChild(span);
-            }
-            cellEl.appendChild(notesGrid);
-        }
-    }
-}
-
-function clearCurrentLayer() {
-    pushHistory();
-    state.forEach(c => {
-        delete c.layers[activeLayer];
-    });
-    saveToStorage();
-    renderAll();
-}
-
-function clearAll() {
-    pushHistory();
-    state = createEmptyState();
-    saveToStorage();
-    renderAll();
-}
-
-// Init
-loadFromStorage();
-buildLayerBar();
-buildDigitPad();
-buildGrid();
-renderAll();
-</script>
-
-</body>
-</html>
+     
