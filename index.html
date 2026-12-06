@@ -266,6 +266,67 @@ body {
 .btn-clear-sim { background: #fef3c7; color: #92400e; }
 .btn-clear-layer { background: #e2e8f0; color: #1e293b; }
 .btn-clear-all { background: #fee2e2; color: #b91c1c; }
+
+.confirm-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 50;
+}
+
+.confirm-backdrop.open {
+  display: flex;
+}
+
+.confirm-box {
+  width: 100%;
+  max-width: 340px;
+  background: #ffffff;
+  border: 2px solid #0f172a;
+  border-radius: 12px;
+  padding: 18px 16px;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.18);
+  text-align: center;
+}
+
+.confirm-text {
+  margin: 0 0 16px;
+  font-size: 15px;
+  font-weight: bold;
+  color: #0f172a;
+}
+
+.confirm-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+
+.confirm-cancel {
+  padding: 9px 14px;
+  font-size: 13px;
+  font-weight: bold;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 8px;
+  background: #f1f5f9;
+  color: #0f172a;
+  cursor: pointer;
+}
+
+.confirm-ok {
+  padding: 9px 14px;
+  font-size: 13px;
+  font-weight: bold;
+  border: none;
+  border-radius: 8px;
+  background: #b91c1c;
+  color: #ffffff;
+  cursor: pointer;
+}
 </style>
 </head>
 <body>
@@ -302,6 +363,16 @@ body {
   <button type="button" id="clearAllBtn" class="btn-bottom btn-clear-all">Alles wissen</button>
 </div>
 
+<div id="confirmModal" class="confirm-backdrop" role="dialog" aria-modal="true">
+  <div class="confirm-box">
+    <p class="confirm-text">Weet je zeker dat je alles wilt wissen?</p>
+    <div class="confirm-actions">
+      <button type="button" id="confirmCancelBtn" class="confirm-cancel">Annuleren</button>
+      <button type="button" id="confirmOkBtn" class="confirm-ok">Ja, wissen</button>
+    </div>
+  </div>
+</div>
+
 <script>
 window.onerror = function (msg, url, line) {
   var box = document.getElementById("errorBox");
@@ -312,7 +383,7 @@ window.onerror = function (msg, url, line) {
 };
 
 (function () {
-  var STORAGE_KEY = "sudoku_15star_scratchpad_v25";
+  var STORAGE_KEY = "sudoku_15star_scratchpad_v26";
 
   var DIGIT_THEME = {
     "1": { fill: "#fca5a5", hard: "#ef4444", text: "#991b1b" },
@@ -367,6 +438,9 @@ window.onerror = function (msg, url, line) {
   var multiSelectBtn = document.getElementById("multiSelectBtn");
   var autoRemoveBtn = document.getElementById("autoRemoveBtn");
   var startToggleBtn = document.getElementById("startToggleBtn");
+  var confirmModalEl = document.getElementById("confirmModal");
+  var confirmCancelBtn = document.getElementById("confirmCancelBtn");
+  var confirmOkBtn = document.getElementById("confirmOkBtn");
 
   function sortDigitsAsc(arr) {
     return arr.slice().sort(function (a, b) {
@@ -1008,6 +1082,17 @@ window.onerror = function (msg, url, line) {
     return "Geavanceerde keten / bifurcatie (bijv. AIC, XY-Chain of aanname testen)";
   }
 
+  function performClearAll() {
+    pushHistory();
+    state = createEmptyState();
+    startState = null;
+    startLocked = false;
+    hideStatus();
+    saveToStorage();
+    updateStartUI();
+    renderAll();
+  }
+
   function bindControls() {
     definiteModeBtn.addEventListener("click", function () {
       definiteMode = !definiteMode;
@@ -1075,17 +1160,22 @@ window.onerror = function (msg, url, line) {
     });
 
     document.getElementById("clearAllBtn").addEventListener("click", function () {
-      if (!window.confirm("Weet je zeker dat je alles wilt wissen?")) {
-        return;
+      confirmModalEl.className = "confirm-backdrop open";
+    });
+
+    confirmCancelBtn.addEventListener("click", function () {
+      confirmModalEl.className = "confirm-backdrop";
+    });
+
+    confirmOkBtn.addEventListener("click", function () {
+      confirmModalEl.className = "confirm-backdrop";
+      performClearAll();
+    });
+
+    confirmModalEl.addEventListener("click", function (e) {
+      if (e.target === confirmModalEl) {
+        confirmModalEl.className = "confirm-backdrop";
       }
-      pushHistory();
-      state = createEmptyState();
-      startState = null;
-      startLocked = false;
-      hideStatus();
-      saveToStorage();
-      updateStartUI();
-      renderAll();
     });
   }
 
