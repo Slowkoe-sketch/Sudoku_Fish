@@ -312,9 +312,8 @@ window.onerror = function (msg, url, line) {
 };
 
 (function () {
-  var STORAGE_KEY = "sudoku_15star_scratchpad_v14";
+  var STORAGE_KEY = "sudoku_15star_scratchpad_v15";
 
-  // fill: zachte kleur | hard: hardere versie van dezelfde kleur | text: contrastkleur
   var DIGIT_THEME = {
     "1": { fill: "#fca5a5", hard: "#ef4444", text: "#991b1b" },
     "2": { fill: "#93c5fd", hard: "#3b82f6", text: "#1e40af" },
@@ -335,7 +334,7 @@ window.onerror = function (msg, url, line) {
         given: false,
         notes: {},
         marks: {},
-        simDigit: null // Cijfer ("1"-"9") waarvan de harde simulatiekleur actief is
+        simDigit: null
       });
     }
     return arr;
@@ -350,7 +349,7 @@ window.onerror = function (msg, url, line) {
   var selectedDigits = ["1"];
   var showAllNotes = false;
   var multiSelect = false;
-  var activeSimDigit = "1"; // "1"-"9" of "erase"
+  var activeSimDigit = "1";
   var definiteMode = false;
   var autoRemoveNotes = true;
   var activeDigit = "1";
@@ -600,6 +599,10 @@ window.onerror = function (msg, url, line) {
 
       if ((sameRow || sameCol || sameBox) && !state[i].definite) {
         delete state[i].notes[digit];
+        delete state[i].marks[digit];
+        if (state[i].simDigit === digit) {
+          state[i].simDigit = null;
+        }
       }
     }
   }
@@ -619,6 +622,8 @@ window.onerror = function (msg, url, line) {
         cellData.definite = activeDigit;
         cellData.given = false;
         cellData.notes = {};
+        cellData.marks = {};
+        cellData.simDigit = null;
         if (autoRemoveNotes) {
           removeDigitInPeers(idx, activeDigit);
         }
@@ -714,358 +719,4 @@ window.onerror = function (msg, url, line) {
         topBtns[b].className = "layer-btn" + (showAllNotes ? " active-all" : "");
       } else {
         var isSel = !showAllNotes && selectedDigits.indexOf(attr) !== -1;
-        var theme = DIGIT_THEME[attr];
-        topBtns[b].className = "layer-btn" + (isSel ? " selected" : "");
-        topBtns[b].style.background = theme ? theme.fill : "#ffffff";
-        topBtns[b].style.borderColor = theme ? theme.text : "#cbd5e1";
-        topBtns[b].style.color = theme ? theme.text : "#0f172a";
-      }
-    }
-
-    var cells = gridEl.children;
-    for (var i = 0; i < 81; i++) {
-      var cellEl = cells[i];
-      var cellData = state[i];
-      cellEl.innerHTML = "";
-      cellEl.style.background = getCellFillBackground(cellData);
-
-      var notesGrid = document.createElement("div");
-      notesGrid.className = "notes-grid";
-      var anyNote = false;
-
-      for (var n = 1; n <= 9; n++) {
-        var nStr = String(n);
-        var span = document.createElement("span");
-        var status = cellData.notes[nStr];
-        var showInCurrentView = status && (showAllNotes || !multiSelect || selectedDigits.indexOf(nStr) !== -1);
-
-        if (showInCurrentView) {
-          anyNote = true;
-          span.className = "note-num";
-          span.textContent = nStr;
-          if (DIGIT_THEME[nStr]) {
-            span.style.color = DIGIT_THEME[nStr].text;
-          }
-        }
-        notesGrid.appendChild(span);
-      }
-
-      if (anyNote) {
-        cellEl.appendChild(notesGrid);
-      }
-
-      if (cellData.definite) {
-        var defEl = document.createElement("span");
-        defEl.className = "definite-num";
-        defEl.textContent = cellData.definite;
-        if (cellData.given) {
-          defEl.style.color = "#0f172a";
-        } else if (DIGIT_THEME[cellData.definite]) {
-          defEl.style.color = DIGIT_THEME[cellData.definite].text;
-        }
-        cellEl.appendChild(defEl);
-      }
-    }
-  }
-
-  function arePeers(a, b) {
-    if (a === b) return false;
-    var r1 = Math.floor(a / 9), c1 = a % 9;
-    var r2 = Math.floor(b / 9), c2 = b % 9;
-    if (r1 === r2 || c1 === c2) return true;
-    return Math.floor(r1 / 3) === Math.floor(r2 / 3) && Math.floor(c1 / 3) === Math.floor(c2 / 3);
-  }
-
-  function getCandidates() {
-    var cands = [];
-    for (var i = 0; i < 81; i++) {
-      if (state[i].definite) {
-        cands.push([]);
-        continue;
-      }
-      var row = Math.floor(i / 9), col = i % 9;
-      var boxR = Math.floor(row / 3) * 3, boxC = Math.floor(col / 3) * 3;
-      var list = [];
-      for (var d = 1; d <= 9; d++) {
-        var dStr = String(d);
-        var conflict = false;
-        for (var j = 0; j < 81; j++) {
-          if (j === i || !state[j].definite || state[j].definite !== dStr) continue;
-          var r = Math.floor(j / 9), c = j % 9;
-          if (r === row || c === col || (r >= boxR && r < boxR + 3 && c >= boxC && c < boxC + 3)) {
-            conflict = true;
-            break;
-          }
-        }
-        if (!conflict) list.push(d);
-      }
-      cands.push(list);
-    }
-    return cands;
-  }
-
-  function getHouses() {
-    var houses = [];
-    for (var r = 0; r < 9; r++) {
-      var hRow = [];
-      for (var c = 0; c < 9; c++) hRow.push(r * 9 + c);
-      houses.push(hRow);
-    }
-    for (var c2 = 0; c2 < 9; c2++) {
-      var hCol = [];
-      for (var r2 = 0; r2 < 9; r2++) hCol.push(r2 * 9 + c2);
-      houses.push(hCol);
-    }
-    for (var br = 0; br < 9; br += 3) {
-      for (var bc = 0; bc < 9; bc += 3) {
-        var hBox = [];
-        for (var dr = 0; dr < 3; dr++) {
-          for (var dc = 0; dc < 3; dc++) hBox.push((br + dr) * 9 + (bc + dc));
-        }
-        houses.push(hBox);
-      }
-    }
-    return houses;
-  }
-
-  function findTechniqueHint() {
-    var cands = getCandidates();
-    var houses = getHouses();
-
-    for (var i = 0; i < 81; i++) {
-      if (cands[i].length === 1) return "Naked Single";
-    }
-    for (var h = 0; h < houses.length; h++) {
-      for (var d = 1; d <= 9; d++) {
-        var pos = [];
-        for (var k = 0; k < houses[h].length; k++) {
-          if (cands[houses[h][k]].indexOf(d) !== -1) pos.push(houses[h][k]);
-        }
-        if (pos.length === 1) return "Hidden Single";
-      }
-    }
-
-    for (var xDigit = 1; xDigit <= 9; xDigit++) {
-      var rowPairs = [];
-      for (var rr = 0; rr < 9; rr++) {
-        var colsWithD = [];
-        for (var cc = 0; cc < 9; cc++) {
-          if (cands[rr * 9 + cc].indexOf(xDigit) !== -1) colsWithD.push(cc);
-        }
-        if (colsWithD.length === 2) rowPairs.push({ r: rr, c1: colsWithD[0], c2: colsWithD[1] });
-      }
-      for (var i1 = 0; i1 < rowPairs.length; i1++) {
-        for (var i2 = i1 + 1; i2 < rowPairs.length; i2++) {
-          if (rowPairs[i1].c1 === rowPairs[i2].c1 && rowPairs[i1].c2 === rowPairs[i2].c2) {
-            for (var rCheck = 0; rCheck < 9; rCheck++) {
-              if (rCheck !== rowPairs[i1].r && rCheck !== rowPairs[i2].r) {
-                if (cands[rCheck * 9 + rowPairs[i1].c1].indexOf(xDigit) !== -1 ||
-                    cands[rCheck * 9 + rowPairs[i1].c2].indexOf(xDigit) !== -1) {
-                  return "X-Wing";
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-
-    for (var piv = 0; piv < 81; piv++) {
-      if (cands[piv].length !== 2) continue;
-      var pX = cands[piv][0], pY = cands[piv][1];
-      var wings = [];
-      for (var w = 0; w < 81; w++) {
-        if (w === piv || !arePeers(piv, w) || cands[w].length !== 2) continue;
-        wings.push(w);
-      }
-      for (var w1 = 0; w1 < wings.length; w1++) {
-        for (var w2 = w1 + 1; w2 < wings.length; w2++) {
-          if (arePeers(wings[w1], wings[w2])) continue;
-          var a1 = cands[wings[w1]], a2 = cands[wings[w2]];
-          var zCand = null;
-          if (a1.indexOf(pX) !== -1 && a2.indexOf(pY) !== -1) {
-            var o1 = a1[0] === pX ? a1[1] : a1[0];
-            var o2 = a2[0] === pY ? a2[1] : a2[0];
-            if (o1 === o2 && o1 !== pX && o1 !== pY) zCand = o1;
-          }
-          if (!zCand && a1.indexOf(pY) !== -1 && a2.indexOf(pX) !== -1) {
-            var o3 = a1[0] === pY ? a1[1] : a1[0];
-            var o4 = a2[0] === pX ? a2[1] : a2[0];
-            if (o3 === o4 && o3 !== pX && o3 !== pY) zCand = o3;
-          }
-          if (zCand) {
-            for (var t = 0; t < 81; t++) {
-              if (t !== piv && t !== wings[w1] && t !== wings[w2] &&
-                  arePeers(t, wings[w1]) && arePeers(t, wings[w2]) &&
-                  cands[t].indexOf(zCand) !== -1) {
-                return "XY-Wing";
-              }
-            }
-          }
-        }
-      }
-    }
-
-    for (var sDigit = 1; sDigit <= 9; sDigit++) {
-      var sRows = [];
-      for (var sr = 0; sr < 9; sr++) {
-        var scList = [];
-        for (var sc = 0; sc < 9; sc++) {
-          if (cands[sr * 9 + sc].indexOf(sDigit) !== -1) scList.push(sc);
-        }
-        if (scList.length >= 2 && scList.length <= 3) {
-          sRows.push({ r: sr, cols: scList });
-        }
-      }
-      for (var aIdx = 0; aIdx < sRows.length; aIdx++) {
-        for (var bIdx2 = aIdx + 1; bIdx2 < sRows.length; bIdx2++) {
-          for (var cIdx2 = bIdx2 + 1; cIdx2 < sRows.length; cIdx2++) {
-            var unionCols = [];
-            var allThree = [sRows[aIdx].cols, sRows[bIdx2].cols, sRows[cIdx2].cols];
-            for (var u = 0; u < 3; u++) {
-              for (var v = 0; v < allThree[u].length; v++) {
-                if (unionCols.indexOf(allThree[u][v]) === -1) unionCols.push(allThree[u][v]);
-              }
-            }
-            if (unionCols.length === 3) {
-              var activeR = [sRows[aIdx].r, sRows[bIdx2].r, sRows[cIdx2].r];
-              for (var checkR = 0; checkR < 9; checkR++) {
-                if (activeR.indexOf(checkR) === -1) {
-                  for (var uc = 0; uc < 3; uc++) {
-                    if (cands[checkR * 9 + unionCols[uc]].indexOf(sDigit) !== -1) {
-                      return "Swordfish";
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-
-    for (var jDigit = 1; jDigit <= 9; jDigit++) {
-      var jRows = [];
-      for (var jr = 0; jr < 9; jr++) {
-        var jcList = [];
-        for (var jc = 0; jc < 9; jc++) {
-          if (cands[jr * 9 + jc].indexOf(jDigit) !== -1) jcList.push(jc);
-        }
-        if (jcList.length >= 2 && jcList.length <= 4) {
-          jRows.push({ r: jr, cols: jcList });
-        }
-      }
-      for (var j1 = 0; j1 < jRows.length; j1++) {
-        for (var j2 = j1 + 1; j2 < jRows.length; j2++) {
-          for (var j3 = j2 + 1; j3 < jRows.length; j3++) {
-            for (var j4 = j3 + 1; j4 < jRows.length; j4++) {
-              var jUnion = [];
-              var fourSets = [jRows[j1].cols, jRows[j2].cols, jRows[j3].cols, jRows[j4].cols];
-              for (var fs = 0; fs < 4; fs++) {
-                for (var fe = 0; fe < fourSets[fs].length; fe++) {
-                  if (jUnion.indexOf(fourSets[fs][fe]) === -1) jUnion.push(fourSets[fs][fe]);
-                }
-              }
-              if (jUnion.length === 4) {
-                var jActiveR = [jRows[j1].r, jRows[j2].r, jRows[j3].r, jRows[j4].r];
-                for (var jCheckR = 0; jCheckR < 9; jCheckR++) {
-                  if (jActiveR.indexOf(jCheckR) === -1) {
-                    for (var ju = 0; ju < 4; ju++) {
-                      if (cands[jCheckR * 9 + jUnion[ju]].indexOf(jDigit) !== -1) {
-                        return "Jellyfish";
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-
-    return "Geavanceerde keten / bifurcatie (bijv. AIC, XY-Chain of aanname testen)";
-  }
-
-  function bindControls() {
-    definiteModeBtn.addEventListener("click", function () {
-      definiteMode = !definiteMode;
-      renderAll();
-    });
-
-    multiSelectBtn.addEventListener("click", function () {
-      multiSelect = !multiSelect;
-      if (!multiSelect && selectedDigits.length > 0) {
-        selectedDigits = [activeDigit];
-      }
-      syncActiveSimDigit();
-      multiSelectBtn.className = "action-btn" + (multiSelect ? " active-toggle" : "");
-      multiSelectBtn.textContent = multiSelect ? "Meerdere: aan" : "Meerdere: uit";
-      renderAll();
-    });
-
-    autoRemoveBtn.addEventListener("click", function () {
-      autoRemoveNotes = !autoRemoveNotes;
-      autoRemoveBtn.className = "action-btn" + (autoRemoveNotes ? " active-toggle" : "");
-      autoRemoveBtn.textContent = autoRemoveNotes ? "Auto-wis: aan" : "Auto-wis: uit";
-    });
-
-    undoBtn.addEventListener("click", undo);
-    lockStartBtn.addEventListener("click", toggleLockStart);
-    resetStartBtn.addEventListener("click", resetToStart);
-
-    document.getElementById("hintBtn").addEventListener("click", function () {
-      var tech = findTechniqueHint();
-      showStatus("Richting: kijk naar een " + tech + ".");
-    });
-
-    document.getElementById("saveBtn").addEventListener("click", saveSnapshot);
-    restoreBtn.addEventListener("click", restoreSnapshot);
-
-    document.getElementById("clearSimBtn").addEventListener("click", function () {
-      pushHistory();
-      for (var i = 0; i < 81; i++) {
-        state[i].simDigit = null;
-      }
-      saveToStorage();
-      renderAll();
-    });
-
-    document.getElementById("clearLayerBtn").addEventListener("click", function () {
-      pushHistory();
-      for (var i = 0; i < 81; i++) {
-        for (var s = 0; s < selectedDigits.length; s++) {
-          var d = selectedDigits[s];
-          delete state[i].marks[d];
-          delete state[i].notes[d];
-        }
-      }
-      saveToStorage();
-      renderAll();
-    });
-
-    document.getElementById("clearAllBtn").addEventListener("click", function () {
-      if (startLocked && startState) {
-        return;
-      }
-      pushHistory();
-      state = createEmptyState();
-      startState = null;
-      startLocked = false;
-      hideStatus();
-      saveToStorage();
-      updateStartUI();
-      renderAll();
-    });
-  }
-
-  loadFromStorage();
-  buildLayerBar();
-  buildGrid();
-  bindControls();
-  updateStartUI();
-  renderAll();
-})();
-</script>
-</body>
-</html>
+        var theme = DIGIT_THEME
