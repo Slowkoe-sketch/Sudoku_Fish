@@ -177,24 +177,58 @@ body {
   transform: scale(1.06);
 }
 
-.grid {
-  display: grid;
-  grid-template-columns: repeat(9, 40px);
-  grid-template-rows: repeat(9, 40px);
+.board-wrap {
+  position: relative;
+  width: 366px;
+  height: 366px;
   background: #ffffff;
   border: 3px solid #0f172a;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
 }
 
 @media (max-width: 400px) {
-  .grid {
-    grid-template-columns: repeat(9, 36px);
-    grid-template-rows: repeat(9, 36px);
+  .board-wrap {
+    width: 330px;
+    height: 330px;
   }
 }
 
+.grid {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  grid-template-rows: repeat(9, 1fr);
+  background: #ffffff;
+}
+
+.box-grid {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  pointer-events: none;
+  z-index: 4;
+}
+
+.box-cell {
+  border-right: 3px solid #0f172a;
+  border-bottom: 3px solid #0f172a;
+}
+
+.box-cell:nth-child(3n) {
+  border-right: none;
+}
+
+.box-cell:nth-child(n + 7) {
+  border-bottom: none;
+}
+
 .cell {
-  border: 1px solid #cbd5e1;
+  border: none;
+  border-right: 1px solid #cbd5e1;
+  border-bottom: 1px solid #cbd5e1;
   background: #ffffff;
   cursor: pointer;
   user-select: none;
@@ -205,8 +239,13 @@ body {
   padding: 0;
 }
 
-.cell.thick-right { border-right: 3px solid #0f172a; }
-.cell.thick-bottom { border-bottom: 3px solid #0f172a; }
+.cell:nth-child(9n) {
+  border-right: none;
+}
+
+.cell:nth-child(n + 73) {
+  border-bottom: none;
+}
 
 .definite-num {
   font-size: 23px;
@@ -351,7 +390,20 @@ body {
   <div id="simBar" class="sim-bar"></div>
 </div>
 
-<div id="grid" class="grid"></div>
+<div class="board-wrap">
+  <div id="grid" class="grid"></div>
+  <div class="box-grid" aria-hidden="true">
+    <div class="box-cell"></div>
+    <div class="box-cell"></div>
+    <div class="box-cell"></div>
+    <div class="box-cell"></div>
+    <div class="box-cell"></div>
+    <div class="box-cell"></div>
+    <div class="box-cell"></div>
+    <div class="box-cell"></div>
+    <div class="box-cell"></div>
+  </div>
+</div>
 
 <div class="controls-bottom">
   <button type="button" id="startToggleBtn" class="btn-bottom btn-lock">Start vastzetten</button>
@@ -383,7 +435,7 @@ window.onerror = function (msg, url, line) {
 };
 
 (function () {
-  var STORAGE_KEY = "sudoku_15star_scratchpad_v27";
+  var STORAGE_KEY = "sudoku_15star_scratchpad_v28";
 
   var DIGIT_THEME = {
     "1": { fill: "#fca5a5", hard: "#ef4444", text: "#991b1b" },
@@ -743,14 +795,9 @@ window.onerror = function (msg, url, line) {
     gridEl.innerHTML = "";
     for (var i = 0; i < 81; i++) {
       (function (index) {
-        var row = Math.floor(index / 9);
-        var col = index % 9;
         var cell = document.createElement("button");
         cell.type = "button";
-        var cls = "cell";
-        if (col === 2 || col === 5) cls += " thick-right";
-        if (row === 2 || row === 5) cls += " thick-bottom";
-        cell.className = cls;
+        cell.className = "cell";
         cell.setAttribute("data-index", String(index));
 
         cell.addEventListener("click", function () {
