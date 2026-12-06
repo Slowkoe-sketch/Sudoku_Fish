@@ -383,7 +383,7 @@ window.onerror = function (msg, url, line) {
 };
 
 (function () {
-  var STORAGE_KEY = "sudoku_15star_scratchpad_v26";
+  var STORAGE_KEY = "sudoku_15star_scratchpad_v27";
 
   var DIGIT_THEME = {
     "1": { fill: "#fca5a5", hard: "#ef4444", text: "#991b1b" },
@@ -794,7 +794,7 @@ window.onerror = function (msg, url, line) {
   function renderAll() {
     definiteModeBtn.className = "def-toggle-btn" + (definiteMode ? " active" : "");
 
-    var showSim = multiSelect && !showAllNotes && !allNotesInMulti;
+    var showSim = multiSelect;
     simBarEl.className = "sim-bar" + (showSim ? " visible" : "");
     if (showSim) {
       buildSimBar();
