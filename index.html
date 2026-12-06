@@ -203,12 +203,6 @@ body {
   line-height: 1;
 }
 
-.note-num.struck {
-  opacity: 0.6;
-  text-decoration: line-through;
-  text-decoration-thickness: 2px;
-}
-
 .controls-bottom {
   width: 100%;
   max-width: 460px;
@@ -253,7 +247,7 @@ body {
 
     <div class="action-row">
       <button type="button" id="multiSelectBtn" class="action-btn">Meerdere: uit</button>
-      <button type="button" id="autoStrikeBtn" class="action-btn active-toggle">Auto-kruis: aan</button>
+      <button type="button" id="autoRemoveBtn" class="action-btn active-toggle">Auto-wis: aan</button>
       <button type="button" id="undoBtn" class="action-btn" disabled>Undo</button>
     </div>
   </div>
@@ -281,7 +275,7 @@ window.onerror = function (msg, url, line) {
 };
 
 (function () {
-  var STORAGE_KEY = "sudoku_15star_scratchpad_v11";
+  var STORAGE_KEY = "sudoku_15star_scratchpad_v12";
 
   var DIGIT_THEME = {
     "1": { fill: "#fca5a5", text: "#b91c1c" },
@@ -301,8 +295,8 @@ window.onerror = function (msg, url, line) {
       arr.push({
         definite: null,
         given: false,
-        notes: {},     // { "1": "on" | "struck", ... }
-        marks: {}      // { "1": true, ... }
+        notes: {},
+        marks: {}
       });
     }
     return arr;
@@ -318,7 +312,7 @@ window.onerror = function (msg, url, line) {
   var showAllNotes = false;
   var multiSelect = false;
   var definiteMode = false;
-  var autoStrike = true;
+  var autoRemoveNotes = true;
   var activeDigit = "1";
 
   var gridEl = document.getElementById("grid");
@@ -328,7 +322,7 @@ window.onerror = function (msg, url, line) {
   var undoBtn = document.getElementById("undoBtn");
   var restoreBtn = document.getElementById("restoreBtn");
   var multiSelectBtn = document.getElementById("multiSelectBtn");
-  var autoStrikeBtn = document.getElementById("autoStrikeBtn");
+  var autoRemoveBtn = document.getElementById("autoRemoveBtn");
   var lockStartBtn = document.getElementById("lockStartBtn");
   var resetStartBtn = document.getElementById("resetStartBtn");
 
@@ -504,7 +498,7 @@ window.onerror = function (msg, url, line) {
     layerBarEl.appendChild(allBtn);
   }
 
-  function strikeDigitInPeers(cellIdx, digit) {
+  function removeDigitInPeers(cellIdx, digit) {
     var row = Math.floor(cellIdx / 9);
     var col = cellIdx % 9;
     var boxRow = Math.floor(row / 3) * 3;
@@ -519,9 +513,7 @@ window.onerror = function (msg, url, line) {
       var sameBox = r >= boxRow && r < boxRow + 3 && c >= boxCol && c < boxCol + 3;
 
       if ((sameRow || sameCol || sameBox) && !state[i].definite) {
-        if (state[i].notes[digit]) {
-          state[i].notes[digit] = "struck";
-        }
+        delete state[i].notes[digit];
       }
     }
   }
@@ -541,15 +533,14 @@ window.onerror = function (msg, url, line) {
         cellData.definite = activeDigit;
         cellData.given = false;
         cellData.notes = {};
-        if (autoStrike) {
-          strikeDigitInPeers(idx, activeDigit);
+        if (autoRemoveNotes) {
+          removeDigitInPeers(idx, activeDigit);
         }
       }
     } else {
-      // Kleurvlak én potloodcijfer voor het geselecteerde cijfer tegelijk aan/uit zetten
       pushHistory();
       var hasMark = Boolean(cellData.marks[activeDigit]);
-      var hasNote = cellData.notes[activeDigit] === "on";
+      var hasNote = Boolean(cellData.notes[activeDigit]);
       if (hasMark && hasNote) {
         delete cellData.marks[activeDigit];
         delete cellData.notes[activeDigit];
@@ -634,7 +625,6 @@ window.onerror = function (msg, url, line) {
       cellEl.innerHTML = "";
       cellEl.style.background = getCellFillBackground(cellData);
 
-      // Potloodcijfers blijven in elke laag en bij 'Alles' zichtbaar
       var notesGrid = document.createElement("div");
       notesGrid.className = "notes-grid";
       var anyNote = false;
@@ -646,7 +636,7 @@ window.onerror = function (msg, url, line) {
 
         if (status) {
           anyNote = true;
-          span.className = "note-num" + (status === "struck" ? " struck" : "");
+          span.className = "note-num";
           span.textContent = nStr;
           if (DIGIT_THEME[nStr]) {
             span.style.color = DIGIT_THEME[nStr].text;
@@ -673,7 +663,6 @@ window.onerror = function (msg, url, line) {
     }
   }
 
-  // --- TECHNIEK-HINT (GEEN GETAL OF VAKJE) ---
   function arePeers(a, b) {
     if (a === b) return false;
     var r1 = Math.floor(a / 9), c1 = a % 9;
@@ -694,7 +683,6 @@ window.onerror = function (msg, url, line) {
       var list = [];
       for (var d = 1; d <= 9; d++) {
         var dStr = String(d);
-        if (state[i].notes[dStr] === "struck") continue;
         var conflict = false;
         for (var j = 0; j < 81; j++) {
           if (j === i || !state[j].definite || state[j].definite !== dStr) continue;
@@ -910,10 +898,10 @@ window.onerror = function (msg, url, line) {
       renderAll();
     });
 
-    autoStrikeBtn.addEventListener("click", function () {
-      autoStrike = !autoStrike;
-      autoStrikeBtn.className = "action-btn" + (autoStrike ? " active-toggle" : "");
-      autoStrikeBtn.textContent = autoStrike ? "Auto-kruis: aan" : "Auto-kruis: uit";
+    autoRemoveBtn.addEventListener("click", function () {
+      autoRemoveNotes = !autoRemoveNotes;
+      autoRemoveBtn.className = "action-btn" + (autoRemoveNotes ? " active-toggle" : "");
+      autoRemoveBtn.textContent = autoRemoveNotes ? "Auto-wis: aan" : "Auto-wis: uit";
     });
 
     undoBtn.addEventListener("click", undo);
