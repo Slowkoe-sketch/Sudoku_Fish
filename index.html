@@ -311,7 +311,7 @@ window.onerror = function (msg, url, line) {
 };
 
 (function () {
-  var STORAGE_KEY = "sudoku_15star_scratchpad_v21";
+  var STORAGE_KEY = "sudoku_15star_scratchpad_v22";
 
   var DIGIT_THEME = {
     "1": { fill: "#fca5a5", hard: "#ef4444", text: "#991b1b" },
@@ -1047,7 +1047,7 @@ window.onerror = function (msg, url, line) {
     });
 
     document.getElementById("clearAllBtn").addEventListener("click", function () {
-      if (startLocked && startState) {
+      if (!window.confirm("Weet je zeker dat je alles wilt wissen?")) {
         return;
       }
       pushHistory();
