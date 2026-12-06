@@ -36,6 +36,21 @@ body {
   word-break: break-word;
 }
 
+#statusBanner {
+  display: none;
+  width: 100%;
+  max-width: 460px;
+  background: #e0f2fe;
+  color: #0c4a6e;
+  border: 1.5px solid #38bdf8;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 14px;
+  font-weight: bold;
+  margin-bottom: 10px;
+  text-align: center;
+}
+
 .toolbar {
   width: 100%;
   max-width: 460px;
@@ -45,7 +60,6 @@ body {
   margin-bottom: 12px;
 }
 
-/* Cijferlagen 1-9 + Alles */
 .layer-bar {
   display: grid;
   grid-template-columns: repeat(10, 1fr);
@@ -227,7 +241,6 @@ body {
   display: none;
 }
 
-/* Sudoku Raster */
 .grid {
   display: grid;
   grid-template-columns: repeat(9, 40px);
@@ -272,7 +285,6 @@ body {
 .cell[data-colors="green,amber"] { background: linear-gradient(135deg, #86efac 50%, #fcd34d 50%); }
 .cell[data-colors="red,amber"] { background: linear-gradient(135deg, #fca5a5 50%, #fcd34d 50%); }
 
-/* Definitief cijfer in het vakje */
 .definite-num {
   font-size: 23px;
   font-weight: 800;
@@ -283,7 +295,6 @@ body {
   text-shadow: 0 0 3px #ffffff, 0 0 6px #ffffff;
 }
 
-/* Eliminatiekruisje */
 .cell[data-elim="true"]::before {
   content: "X";
   position: absolute;
@@ -343,14 +354,16 @@ body {
 }
 
 .btn-bottom {
-  padding: 10px 14px;
-  font-size: 14px;
+  padding: 10px 13px;
+  font-size: 13px;
   font-weight: bold;
   border: none;
   border-radius: 8px;
   cursor: pointer;
 }
 
+.btn-hint { background: #7c3aed; color: #ffffff; }
+.btn-photo { background: #0f766e; color: #ffffff; }
 .btn-save { background: #0f172a; color: #ffffff; }
 .btn-restore { background: #3b82f6; color: #ffffff; }
 .btn-restore:disabled { background: #94a3b8; opacity: 0.5; cursor: default; }
@@ -361,6 +374,7 @@ body {
 <body>
 
 <div id="errorBox"></div>
+<div id="statusBanner"></div>
 
 <div class="toolbar">
   <div class="layer-bar" id="layerBar"></div>
@@ -397,6 +411,9 @@ body {
 <div id="grid" class="grid"></div>
 
 <div class="controls-bottom">
+  <button type="button" id="hintBtn" class="btn-bottom btn-hint">Hint: Techniek</button>
+  <button type="button" id="photoBtn" class="btn-bottom btn-photo">Foto scannen</button>
+  <input type="file" id="photoInput" accept="image/*" capture="environment" style="display:none;">
   <button type="button" id="saveBtn" class="btn-bottom btn-save">Punt opslaan</button>
   <button type="button" id="restoreBtn" class="btn-bottom btn-restore" disabled>Herstel punt</button>
   <button type="button" id="clearLayerBtn" class="btn-bottom btn-clear-layer">Laag wissen</button>
@@ -413,20 +430,19 @@ window.onerror = function (msg, url, line) {
 };
 
 (function () {
-  var STORAGE_KEY = "sudoku_15star_scratchpad_v6";
+  var STORAGE_KEY = "sudoku_15star_scratchpad_v7";
   var COLOR_ORDER = ["blue", "green", "red", "amber"];
 
-  // 9 vaste, goed onderscheidbare kleuren voor cijfers 1 t/m 9
   var DIGIT_COLORS = {
-    "1": "#dc2626", // Rood
-    "2": "#2563eb", // Koningsblauw
-    "3": "#16a34a", // Groen
-    "4": "#d97706", // Oranje-goud
-    "5": "#9333ea", // Paars
-    "6": "#0891b2", // Cyaan / Petrol
-    "7": "#db2777", // Magenta / Roze
-    "8": "#4f46e5", // Indigo
-    "9": "#4d7c0f"  // Olijfgroen
+    "1": "#dc2626",
+    "2": "#2563eb",
+    "3": "#16a34a",
+    "4": "#d97706",
+    "5": "#9333ea",
+    "6": "#0891b2",
+    "7": "#db2777",
+    "8": "#4f46e5",
+    "9": "#4d7c0f"
   };
 
   function createEmptyState() {
@@ -458,11 +474,17 @@ window.onerror = function (msg, url, line) {
   var gridEl = document.getElementById("grid");
   var layerBarEl = document.getElementById("layerBar");
   var digitPadEl = document.getElementById("digitPad");
+  var statusBannerEl = document.getElementById("statusBanner");
   var undoBtn = document.getElementById("undoBtn");
   var restoreBtn = document.getElementById("restoreBtn");
   var dualModeBtn = document.getElementById("dualModeBtn");
   var autoStrikeBtn = document.getElementById("autoStrikeBtn");
   var digitColorBtn = document.getElementById("digitColorBtn");
+
+  function showStatus(text) {
+    statusBannerEl.style.display = "block";
+    statusBannerEl.textContent = text;
+  }
 
   function loadFromStorage() {
     try {
@@ -725,7 +747,8 @@ window.onerror = function (msg, url, line) {
     var ld = cellData.layers[layerKey];
     return Boolean(ld && ((ld.colors && ld.colors.length > 0) || ld.elim));
   }
-function renderAll() {
+
+  function renderAll() {
     var lBtns = document.querySelectorAll(".layer-btn");
     for (var b = 0; b < lBtns.length; b++) {
       var l = lBtns[b].getAttribute("data-layer");
@@ -824,6 +847,438 @@ function renderAll() {
     }
   }
 
+  // --- TECHNIEK-HINT (GEEN GETAL OF VAKJE) ---
+  function arePeers(a, b) {
+    if (a === b) return false;
+    var r1 = Math.floor(a / 9), c1 = a % 9;
+    var r2 = Math.floor(b / 9), c2 = b % 9;
+    if (r1 === r2 || c1 === c2) return true;
+    return Math.floor(r1 / 3) === Math.floor(r2 / 3) && Math.floor(c1 / 3) === Math.floor(c2 / 3);
+  }
+
+  function getCandidates() {
+    var cands = [];
+    for (var i = 0; i < 81; i++) {
+      if (state[i].definite || state[i].blocked) {
+        cands.push([]);
+        continue;
+      }
+      var row = Math.floor(i / 9), col = i % 9;
+      var boxR = Math.floor(row / 3) * 3, boxC = Math.floor(col / 3) * 3;
+      var list = [];
+      for (var d = 1; d <= 9; d++) {
+        var dStr = String(d);
+        if (state[i].notes[dStr] === "struck") continue;
+        var conflict = false;
+        for (var j = 0; j < 81; j++) {
+          if (j === i || !state[j].definite || state[j].definite !== dStr) continue;
+          var r = Math.floor(j / 9), c = j % 9;
+          if (r === row || c === col || (r >= boxR && r < boxR + 3 && c >= boxC && c < boxC + 3)) {
+            conflict = true;
+            break;
+          }
+        }
+        if (!conflict) list.push(d);
+      }
+      cands.push(list);
+    }
+    return cands;
+  }
+
+  function getHouses() {
+    var houses = [];
+    for (var r = 0; r < 9; r++) {
+      var hRow = [];
+      for (var c = 0; c < 9; c++) hRow.push(r * 9 + c);
+      houses.push(hRow);
+    }
+    for (var c2 = 0; c2 < 9; c2++) {
+      var hCol = [];
+      for (var r2 = 0; r2 < 9; r2++) hCol.push(r2 * 9 + c2);
+      houses.push(hCol);
+    }
+    for (var br = 0; br < 9; br += 3) {
+      for (var bc = 0; bc < 9; bc += 3) {
+        var hBox = [];
+        for (var dr = 0; dr < 3; dr++) {
+          for (var dc = 0; dc < 3; dc++) hBox.push((br + dr) * 9 + (bc + dc));
+        }
+        houses.push(hBox);
+      }
+    }
+    return houses;
+  }
+
+  function findTechniqueHint() {
+    var cands = getCandidates();
+    var houses = getHouses();
+
+    // 1. Singles
+    for (var i = 0; i < 81; i++) {
+      if (cands[i].length === 1) return "Naked Single";
+    }
+    for (var h = 0; h < houses.length; h++) {
+      for (var d = 1; d <= 9; d++) {
+        var pos = [];
+        for (var k = 0; k < houses[h].length; k++) {
+          if (cands[houses[h][k]].indexOf(d) !== -1) pos.push(houses[h][k]);
+        }
+        if (pos.length === 1) return "Hidden Single";
+      }
+    }
+
+    // 2. Naked Pair & Hidden Pair
+    for (var h2 = 0; h2 < houses.length; h2++) {
+      var pairs = [];
+      for (var a = 0; a < houses[h2].length; a++) {
+        var ca = cands[houses[h2][a]];
+        if (ca.length === 2) {
+          for (var b = a + 1; b < houses[h2].length; b++) {
+            var cb = cands[houses[h2][b]];
+            if (cb.length === 2 && ca[0] === cb[0] && ca[1] === cb[1]) {
+              for (var m = 0; m < houses[h2].length; m++) {
+                var idxM = houses[h2][m];
+                if (idxM !== houses[h2][a] && idxM !== houses[h2][b]) {
+                  if (cands[idxM].indexOf(ca[0]) !== -1 || cands[idxM].indexOf(ca[1]) !== -1) {
+                    return "Naked Pair";
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+      for (var d1 = 1; d1 <= 9; d1++) {
+        var p1 = [];
+        for (var x = 0; x < houses[h2].length; x++) {
+          if (cands[houses[h2][x]].indexOf(d1) !== -1) p1.push(houses[h2][x]);
+        }
+        if (p1.length === 2) {
+          for (var d2 = d1 + 1; d2 <= 9; d2++) {
+            var p2 = [];
+            for (var y = 0; y < houses[h2].length; y++) {
+              if (cands[houses[h2][y]].indexOf(d2) !== -1) p2.push(houses[h2][y]);
+            }
+            if (p2.length === 2 && p1[0] === p2[0] && p1[1] === p2[1]) {
+              if (cands[p1[0]].length > 2 || cands[p1[1]].length > 2) {
+                return "Hidden Pair";
+              }
+            }
+          }
+        }
+      }
+      void pairs;
+    }
+
+    // 3. Pointing / Claiming (Locked Candidates)
+    for (var bIdx = 18; bIdx < 27; bIdx++) {
+      var boxCells = houses[bIdx];
+      for (var bd = 1; bd <= 9; bd++) {
+        var bPos = [];
+        for (var z = 0; z < boxCells.length; z++) {
+          if (cands[boxCells[z]].indexOf(bd) !== -1) bPos.push(boxCells[z]);
+        }
+        if (bPos.length >= 2) {
+          var sameR = true, sameC = true;
+          var r0 = Math.floor(bPos[0] / 9), c0 = bPos[0] % 9;
+          for (var q = 1; q < bPos.length; q++) {
+            if (Math.floor(bPos[q] / 9) !== r0) sameR = false;
+            if (bPos[q] % 9 !== c0) sameC = false;
+          }
+          if (sameR) {
+            for (var colScan = 0; colScan < 9; colScan++) {
+              var candIdx = r0 * 9 + colScan;
+              if (bPos.indexOf(candIdx) === -1 && cands[candIdx].indexOf(bd) !== -1) {
+                return "Pointing Pair / Triple";
+              }
+            }
+          }
+          if (sameC) {
+            for (var rowScan = 0; rowScan < 9; rowScan++) {
+              var candIdx2 = rowScan * 9 + c0;
+              if (bPos.indexOf(candIdx2) === -1 && cands[candIdx2].indexOf(bd) !== -1) {
+                return "Pointing Pair / Triple";
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // 4. X-Wing
+    for (var xDigit = 1; xDigit <= 9; xDigit++) {
+      var rowPairs = [];
+      for (var rr = 0; rr < 9; rr++) {
+        var colsWithD = [];
+        for (var cc = 0; cc < 9; cc++) {
+          if (cands[rr * 9 + cc].indexOf(xDigit) !== -1) colsWithD.push(cc);
+        }
+        if (colsWithD.length === 2) rowPairs.push({ r: rr, c1: colsWithD[0], c2: colsWithD[1] });
+      }
+      for (var i1 = 0; i1 < rowPairs.length; i1++) {
+        for (var i2 = i1 + 1; i2 < rowPairs.length; i2++) {
+          if (rowPairs[i1].c1 === rowPairs[i2].c1 && rowPairs[i1].c2 === rowPairs[i2].c2) {
+            for (var rCheck = 0; rCheck < 9; rCheck++) {
+              if (rCheck !== rowPairs[i1].r && rCheck !== rowPairs[i2].r) {
+                if (cands[rCheck * 9 + rowPairs[i1].c1].indexOf(xDigit) !== -1 ||
+                    cands[rCheck * 9 + rowPairs[i1].c2].indexOf(xDigit) !== -1) {
+                  return "X-Wing";
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // 5. XY-Wing
+    for (var piv = 0; piv < 81; piv++) {
+      if (cands[piv].length !== 2) continue;
+      var pX = cands[piv][0], pY = cands[piv][1];
+      var wings = [];
+      for (var w = 0; w < 81; w++) {
+        if (w === piv || !arePeers(piv, w) || cands[w].length !== 2) continue;
+        wings.push(w);
+      }
+      for (var w1 = 0; w1 < wings.length; w1++) {
+        for (var w2 = w1 + 1; w2 < wings.length; w2++) {
+          if (arePeers(wings[w1], wings[w2])) continue;
+          var a1 = cands[wings[w1]], a2 = cands[wings[w2]];
+          var zCand = null;
+          if (a1.indexOf(pX) !== -1 && a2.indexOf(pY) !== -1) {
+            var o1 = a1[0] === pX ? a1[1] : a1[0];
+            var o2 = a2[0] === pY ? a2[1] : a2[0];
+            if (o1 === o2 && o1 !== pX && o1 !== pY) zCand = o1;
+          }
+          if (!zCand && a1.indexOf(pY) !== -1 && a2.indexOf(pX) !== -1) {
+            var o3 = a1[0] === pY ? a1[1] : a1[0];
+            var o4 = a2[0] === pX ? a2[1] : a2[0];
+            if (o3 === o4 && o3 !== pX && o3 !== pY) zCand = o3;
+          }
+          if (zCand) {
+            for (var t = 0; t < 81; t++) {
+              if (t !== piv && t !== wings[w1] && t !== wings[w2] &&
+                  arePeers(t, wings[w1]) && arePeers(t, wings[w2]) &&
+                  cands[t].indexOf(zCand) !== -1) {
+                return "XY-Wing";
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // 6. Swordfish (op rijen)
+    for (var sDigit = 1; sDigit <= 9; sDigit++) {
+      var sRows = [];
+      for (var sr = 0; sr < 9; sr++) {
+        var scList = [];
+        for (var sc = 0; sc < 9; sc++) {
+          if (cands[sr * 9 + sc].indexOf(sDigit) !== -1) scList.push(sc);
+        }
+        if (scList.length >= 2 && scList.length <= 3) {
+          sRows.push({ r: sr, cols: scList });
+        }
+      }
+      for (var aIdx = 0; aIdx < sRows.length; aIdx++) {
+        for (var bIdx2 = aIdx + 1; bIdx2 < sRows.length; bIdx2++) {
+          for (var cIdx2 = bIdx2 + 1; cIdx2 < sRows.length; cIdx2++) {
+            var unionCols = [];
+            var allThree = [sRows[aIdx].cols, sRows[bIdx2].cols, sRows[cIdx2].cols];
+            for (var u = 0; u < 3; u++) {
+              for (var v = 0; v < allThree[u].length; v++) {
+                if (unionCols.indexOf(allThree[u][v]) === -1) unionCols.push(allThree[u][v]);
+              }
+            }
+            if (unionCols.length === 3) {
+              var activeR = [sRows[aIdx].r, sRows[bIdx2].r, sRows[cIdx2].r];
+              for (var checkR = 0; checkR < 9; checkR++) {
+                if (activeR.indexOf(checkR) === -1) {
+                  for (var uc = 0; uc < 3; uc++) {
+                    if (cands[checkR * 9 + unionCols[uc]].indexOf(sDigit) !== -1) {
+                      return "Swordfish";
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // 7. Jellyfish (op rijen)
+    for (var jDigit = 1; jDigit <= 9; jDigit++) {
+      var jRows = [];
+      for (var jr = 0; jr < 9; jr++) {
+        var jcList = [];
+        for (var jc = 0; jc < 9; jc++) {
+          if (cands[jr * 9 + jc].indexOf(jDigit) !== -1) jcList.push(jc);
+        }
+        if (jcList.length >= 2 && jcList.length <= 4) {
+          jRows.push({ r: jr, cols: jcList });
+        }
+      }
+      for (var j1 = 0; j1 < jRows.length; j1++) {
+        for (var j2 = j1 + 1; j2 < jRows.length; j2++) {
+          for (var j3 = j2 + 1; j3 < jRows.length; j3++) {
+            for (var j4 = j3 + 1; j4 < jRows.length; j4++) {
+              var jUnion = [];
+              var fourSets = [jRows[j1].cols, jRows[j2].cols, jRows[j3].cols, jRows[j4].cols];
+              for (var fs = 0; fs < 4; fs++) {
+                for (var fe = 0; fe < fourSets[fs].length; fe++) {
+                  if (jUnion.indexOf(fourSets[fs][fe]) === -1) jUnion.push(fourSets[fs][fe]);
+                }
+              }
+              if (jUnion.length === 4) {
+                var jActiveR = [jRows[j1].r, jRows[j2].r, jRows[j3].r, jRows[j4].r];
+                for (var jCheckR = 0; jCheckR < 9; jCheckR++) {
+                  if (jActiveR.indexOf(jCheckR) === -1) {
+                    for (var ju = 0; ju < 4; ju++) {
+                      if (cands[jCheckR * 9 + jUnion[ju]].indexOf(jDigit) !== -1) {
+                        return "Jellyfish";
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
+    return "Geavanceerde keten / bifurcatie (bijv. AIC, XY-Chain of aanname testen)";
+  }
+
+  // --- FOTO SCANNEN (OCR VIA TESSERACT.JS) ---
+  function loadTesseract(callback) {
+    if (window.Tesseract) {
+      callback(null, window.Tesseract);
+      return;
+    }
+    var script = document.createElement("script");
+    script.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+    script.onload = function () {
+      callback(null, window.Tesseract);
+    };
+    script.onerror = function () {
+      callback(new Error("Kon OCR-module niet laden (controleer je internetverbinding)."));
+    };
+    document.head.appendChild(script);
+  }
+
+  function scanPhotoFile(file) {
+    showStatus("OCR-module laden...");
+    loadTesseract(function (err, T) {
+      if (err || !T) {
+        showStatus("Foto scannen mislukt: geen verbinding met OCR-module.");
+        return;
+      }
+      var reader = new FileReader();
+      reader.onload = function (ev) {
+        var img = new Image();
+        img.onload = function () {
+          processSudokuImage(img, T);
+        };
+        img.onerror = function () {
+          showStatus("Kon de gekozen afbeelding niet openen.");
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function processSudokuImage(img, T) {
+    var size = 900;
+    var canvas = document.createElement("canvas");
+    canvas.width = size;
+    canvas.height = size;
+    var ctx = canvas.getContext("2d");
+
+    // Vierkant uitsnijden rond het midden van de foto
+    var minSide = Math.min(img.width, img.height);
+    var sx = Math.floor((img.width - minSide) / 2);
+    var sy = Math.floor((img.height - minSide) / 2);
+    ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+
+    var cellSize = size / 9;
+    var margin = Math.floor(cellSize * 0.16);
+    var innerSize = Math.floor(cellSize - margin * 2);
+
+    var cellCanvas = document.createElement("canvas");
+    cellCanvas.width = innerSize * 2;
+    cellCanvas.height = innerSize * 2;
+    var cCtx = cellCanvas.getContext("2d");
+
+    var cellsToScan = [];
+    for (var r = 0; r < 9; r++) {
+      for (var c = 0; c < 9; c++) {
+        var x0 = Math.floor(c * cellSize + margin);
+        var y0 = Math.floor(r * cellSize + margin);
+        var imgData = ctx.getImageData(x0, y0, innerSize, innerSize).data;
+
+        // Tel donkere pixels om lege vakjes over te slaan
+        var darkCount = 0;
+        var totalPx = innerSize * innerSize;
+        for (var p = 0; p < imgData.length; p += 4) {
+          var lum = 0.299 * imgData[p] + 0.587 * imgData[p + 1] + 0.114 * imgData[p + 2];
+          if (lum < 130) darkCount++;
+        }
+        var ratio = darkCount / totalPx;
+        if (ratio > 0.03 && ratio < 0.55) {
+          cCtx.fillStyle = "#ffffff";
+          cCtx.fillRect(0, 0, cellCanvas.width, cellCanvas.height);
+          cCtx.drawImage(canvas, x0, y0, innerSize, innerSize, 0, 0, cellCanvas.width, cellCanvas.height);
+          cellsToScan.push({
+            idx: r * 9 + c,
+            dataUrl: cellCanvas.toDataURL("image/png")
+          });
+        }
+      }
+    }
+
+    if (cellsToScan.length === 0) {
+      showStatus("Geen cijfers gevonden. Richt de camera recht op het 9x9-sudoku-raster.");
+      return;
+    }
+
+    pushHistory();
+    state = createEmptyState();
+
+    T.createWorker("eng").then(function (worker) {
+      return worker.setParameters({ tessedit_char_whitelist: "123456789" }).then(function () {
+        var step = 0;
+        function nextCell() {
+          if (step >= cellsToScan.length) {
+            worker.terminate();
+            saveToStorage();
+            renderAll();
+            showStatus("Foto ingelezen (" + cellsToScan.length + " vakjes gecontroleerd). Controleer de cijfers even en tik waar nodig om te corrigeren.");
+            return;
+          }
+          var item = cellsToScan[step];
+          showStatus("Cijfers herkennen... (" + (step + 1) + " / " + cellsToScan.length + ")");
+          worker.recognize(item.dataUrl).then(function (res) {
+            var txt = (res && res.data && res.data.text ? res.data.text : "").replace(/[^1-9]/g, "");
+            if (txt.length >= 1) {
+              state[item.idx].definite = txt.charAt(0);
+            }
+            step++;
+            nextCell();
+          }).catch(function () {
+            step++;
+            nextCell();
+          });
+        }
+        nextCell();
+      });
+    }).catch(function () {
+      showStatus("Kon OCR-herkenning niet starten.");
+    });
+  }
+
   function bindControls() {
     document.getElementById("modeColorBtn").addEventListener("click", function () { setInputMode("color"); });
     document.getElementById("modeNoteBtn").addEventListener("click", function () { setInputMode("note"); });
@@ -864,6 +1319,22 @@ function renderAll() {
       })(toolBtns[t]);
     }
 
+    document.getElementById("hintBtn").addEventListener("click", function () {
+      var tech = findTechniqueHint();
+      showStatus("Richting: kijk naar een " + tech + ".");
+    });
+
+    var photoInput = document.getElementById("photoInput");
+    document.getElementById("photoBtn").addEventListener("click", function () {
+      photoInput.value = "";
+      photoInput.click();
+    });
+
+    photoInput.addEventListener("change", function (e) {
+      var file = e.target.files && e.target.files[0];
+      if (file) scanPhotoFile(file);
+    });
+
     document.getElementById("saveBtn").addEventListener("click", saveSnapshot);
     restoreBtn.addEventListener("click", restoreSnapshot);
 
@@ -879,6 +1350,7 @@ function renderAll() {
     document.getElementById("clearAllBtn").addEventListener("click", function () {
       pushHistory();
       state = createEmptyState();
+      statusBannerEl.style.display = "none";
       saveToStorage();
       renderAll();
     });
@@ -893,4 +1365,4 @@ function renderAll() {
 })();
 </script>
 </body>
-      </html>
+</html>
