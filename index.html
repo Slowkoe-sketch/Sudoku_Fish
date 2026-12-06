@@ -44,8 +44,8 @@ body {
   color: #0c4a6e;
   border: 1.5px solid #38bdf8;
   border-radius: 10px;
-  padding: 10px 12px;
-  font-size: 14px;
+  padding: 9px 12px;
+  font-size: 13px;
   font-weight: bold;
   margin-bottom: 10px;
   text-align: center;
@@ -295,6 +295,12 @@ body {
   text-shadow: 0 0 3px #ffffff, 0 0 6px #ffffff;
 }
 
+.definite-num.given-clue {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 2px;
+}
+
 .cell[data-elim="true"]::before {
   content: "X";
   position: absolute;
@@ -362,9 +368,12 @@ body {
   cursor: pointer;
 }
 
+.btn-lock { background: #0f766e; color: #ffffff; }
+.btn-lock.locked { background: #b45309; color: #ffffff; }
+.btn-reset-start { background: #0284c7; color: #ffffff; }
+.btn-reset-start:disabled { background: #94a3b8; opacity: 0.5; cursor: default; }
 .btn-hint { background: #7c3aed; color: #ffffff; }
-.btn-photo { background: #0f766e; color: #ffffff; }
-.btn-save { background: #0f172a; color: #ffffff; }
+.btn-save { background: #1e293b; color: #ffffff; }
 .btn-restore { background: #3b82f6; color: #ffffff; }
 .btn-restore:disabled { background: #94a3b8; opacity: 0.5; cursor: default; }
 .btn-clear-layer { background: #e2e8f0; color: #1e293b; }
@@ -411,9 +420,9 @@ body {
 <div id="grid" class="grid"></div>
 
 <div class="controls-bottom">
+  <button type="button" id="lockStartBtn" class="btn-bottom btn-lock">Start vastzetten</button>
+  <button type="button" id="resetStartBtn" class="btn-bottom btn-reset-start" disabled>Terug naar start</button>
   <button type="button" id="hintBtn" class="btn-bottom btn-hint">Hint: Techniek</button>
-  <button type="button" id="photoBtn" class="btn-bottom btn-photo">Foto scannen</button>
-  <input type="file" id="photoInput" accept="image/*" capture="environment" style="display:none;">
   <button type="button" id="saveBtn" class="btn-bottom btn-save">Punt opslaan</button>
   <button type="button" id="restoreBtn" class="btn-bottom btn-restore" disabled>Herstel punt</button>
   <button type="button" id="clearLayerBtn" class="btn-bottom btn-clear-layer">Laag wissen</button>
@@ -430,7 +439,7 @@ window.onerror = function (msg, url, line) {
 };
 
 (function () {
-  var STORAGE_KEY = "sudoku_15star_scratchpad_v7";
+  var STORAGE_KEY = "sudoku_15star_scratchpad_v8";
   var COLOR_ORDER = ["blue", "green", "red", "amber"];
 
   var DIGIT_COLORS = {
@@ -451,6 +460,7 @@ window.onerror = function (msg, url, line) {
       arr.push({
         blocked: false,
         definite: null,
+        given: false,
         notes: {},
         layers: {}
       });
@@ -459,6 +469,8 @@ window.onerror = function (msg, url, line) {
   }
 
   var state = createEmptyState();
+  var startState = null; // Vergrendelde beginversie
+  var startLocked = false;
   var history = [];
   var snapshot = null;
 
@@ -480,10 +492,28 @@ window.onerror = function (msg, url, line) {
   var dualModeBtn = document.getElementById("dualModeBtn");
   var autoStrikeBtn = document.getElementById("autoStrikeBtn");
   var digitColorBtn = document.getElementById("digitColorBtn");
+  var lockStartBtn = document.getElementById("lockStartBtn");
+  var resetStartBtn = document.getElementById("resetStartBtn");
 
   function showStatus(text) {
     statusBannerEl.style.display = "block";
     statusBannerEl.textContent = text;
+  }
+
+  function sanitizeGrid(rawArr) {
+    if (!rawArr || rawArr.length !== 81) return null;
+    var next = [];
+    for (var i = 0; i < 81; i++) {
+      var c = rawArr[i] || {};
+      next.push({
+        blocked: Boolean(c.blocked),
+        definite: c.definite ? String(c.definite) : null,
+        given: Boolean(c.given),
+        notes: c.notes && typeof c.notes === "object" ? JSON.parse(JSON.stringify(c.notes)) : {},
+        layers: c.layers && typeof c.layers === "object" ? JSON.parse(JSON.stringify(c.layers)) : {}
+      });
+    }
+    return next;
   }
 
   function loadFromStorage() {
@@ -491,25 +521,71 @@ window.onerror = function (msg, url, line) {
       var raw = window.localStorage.getItem(STORAGE_KEY);
       if (!raw) return;
       var parsed = JSON.parse(raw);
-      if (!parsed || parsed.length !== 81) return;
-      var next = [];
-      for (var i = 0; i < 81; i++) {
-        var c = parsed[i] || {};
-        next.push({
-          blocked: Boolean(c.blocked),
-          definite: c.definite ? String(c.definite) : null,
-          notes: c.notes && typeof c.notes === "object" ? c.notes : {},
-          layers: c.layers && typeof c.layers === "object" ? c.layers : {}
-        });
-      }
-      state = next;
+      if (!parsed || typeof parsed !== "object") return;
+      var loadedState = sanitizeGrid(parsed.state);
+      if (loadedState) state = loadedState;
+      var loadedStart = sanitizeGrid(parsed.startState);
+      if (loadedStart) startState = loadedStart;
+      startLocked = Boolean(parsed.startLocked && startState);
     } catch (e) {}
   }
 
   function saveToStorage() {
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        state: state,
+        startState: startState,
+        startLocked: startLocked
+      }));
     } catch (e) {}
+  }
+
+  function updateStartUI() {
+    if (startLocked && startState) {
+      lockStartBtn.textContent = "Start vergrendeld (ontgrendel)";
+      lockStartBtn.className = "btn-bottom btn-lock locked";
+      resetStartBtn.disabled = false;
+    } else {
+      lockStartBtn.textContent = "Start vastzetten";
+      lockStartBtn.className = "btn-bottom btn-lock";
+      resetStartBtn.disabled = !startState;
+    }
+  }
+
+  function toggleLockStart() {
+    if (!startLocked) {
+      // Markeer huidige definitieve cijfers als vaste startcijfers en sla beginstand op
+      var hasAny = false;
+      for (var i = 0; i < 81; i++) {
+        state[i].given = Boolean(state[i].definite);
+        if (state[i].definite) hasAny = true;
+      }
+      if (!hasAny) {
+        showStatus("Vul eerst de startcijfers in (via Definitief) voordat je de start vastzet.");
+        return;
+      }
+      startState = JSON.parse(JSON.stringify(state));
+      startLocked = true;
+      saveToStorage();
+      updateStartUI();
+      renderAll();
+      showStatus("Beginversie vastgezet. Je kunt nu vrij kladden en altijd terugkeren naar deze start.");
+    } else {
+      startLocked = false;
+      saveToStorage();
+      updateStartUI();
+      showStatus("Start ontgrendeld. Je kunt nu startcijfers aanpassen of Alles wissen voor een nieuwe puzzel.");
+    }
+  }
+
+  function resetToStart() {
+    if (!startState) return;
+    pushHistory();
+    state = JSON.parse(JSON.stringify(startState));
+    statusBannerEl.style.display = "none";
+    saveToStorage();
+    renderAll();
+    showStatus("Teruggekeerd naar de vastgezette beginversie.");
   }
 
   function pushHistory() {
@@ -654,6 +730,10 @@ window.onerror = function (msg, url, line) {
 
     if (inputMode === "definite") {
       if (cellData.blocked) return;
+      if (startLocked && cellData.given) {
+        showStatus("Dit is een vastgezet startcijfer. Gebruik 'Start vergrendeld (ontgrendel)' om het te wijzigen.");
+        return;
+      }
       pushHistory();
       if (cellData.definite === activeDigit) {
         cellData.definite = null;
@@ -665,7 +745,7 @@ window.onerror = function (msg, url, line) {
         }
       }
     } else if (inputMode === "note") {
-      if (cellData.blocked) return;
+      if (cellData.blocked || (startLocked && cellData.given)) return;
       pushHistory();
       var curNote = cellData.notes[activeDigit];
       if (!noteStrikeMode) {
@@ -677,6 +757,7 @@ window.onerror = function (msg, url, line) {
       }
     } else {
       if (currentTool === "blocked") {
+        if (startLocked && cellData.given) return;
         pushHistory();
         cellData.blocked = !cellData.blocked;
       } else {
@@ -810,7 +891,7 @@ window.onerror = function (msg, url, line) {
 
       if (cellData.definite) {
         var defEl = document.createElement("span");
-        defEl.className = "definite-num";
+        defEl.className = "definite-num" + (cellData.given ? " given-clue" : "");
         defEl.textContent = cellData.definite;
         if (useDigitColors && DIGIT_COLORS[cellData.definite]) {
           defEl.style.color = DIGIT_COLORS[cellData.definite];
@@ -913,7 +994,6 @@ window.onerror = function (msg, url, line) {
     var cands = getCandidates();
     var houses = getHouses();
 
-    // 1. Singles
     for (var i = 0; i < 81; i++) {
       if (cands[i].length === 1) return "Naked Single";
     }
@@ -927,9 +1007,7 @@ window.onerror = function (msg, url, line) {
       }
     }
 
-    // 2. Naked Pair & Hidden Pair
     for (var h2 = 0; h2 < houses.length; h2++) {
-      var pairs = [];
       for (var a = 0; a < houses[h2].length; a++) {
         var ca = cands[houses[h2][a]];
         if (ca.length === 2) {
@@ -967,10 +1045,8 @@ window.onerror = function (msg, url, line) {
           }
         }
       }
-      void pairs;
     }
 
-    // 3. Pointing / Claiming (Locked Candidates)
     for (var bIdx = 18; bIdx < 27; bIdx++) {
       var boxCells = houses[bIdx];
       for (var bd = 1; bd <= 9; bd++) {
@@ -1005,7 +1081,6 @@ window.onerror = function (msg, url, line) {
       }
     }
 
-    // 4. X-Wing
     for (var xDigit = 1; xDigit <= 9; xDigit++) {
       var rowPairs = [];
       for (var rr = 0; rr < 9; rr++) {
@@ -1031,7 +1106,6 @@ window.onerror = function (msg, url, line) {
       }
     }
 
-    // 5. XY-Wing
     for (var piv = 0; piv < 81; piv++) {
       if (cands[piv].length !== 2) continue;
       var pX = cands[piv][0], pY = cands[piv][1];
@@ -1068,7 +1142,6 @@ window.onerror = function (msg, url, line) {
       }
     }
 
-    // 6. Swordfish (op rijen)
     for (var sDigit = 1; sDigit <= 9; sDigit++) {
       var sRows = [];
       for (var sr = 0; sr < 9; sr++) {
@@ -1107,7 +1180,6 @@ window.onerror = function (msg, url, line) {
       }
     }
 
-    // 7. Jellyfish (op rijen)
     for (var jDigit = 1; jDigit <= 9; jDigit++) {
       var jRows = [];
       for (var jr = 0; jr < 9; jr++) {
@@ -1151,134 +1223,6 @@ window.onerror = function (msg, url, line) {
     return "Geavanceerde keten / bifurcatie (bijv. AIC, XY-Chain of aanname testen)";
   }
 
-  // --- FOTO SCANNEN (OCR VIA TESSERACT.JS) ---
-  function loadTesseract(callback) {
-    if (window.Tesseract) {
-      callback(null, window.Tesseract);
-      return;
-    }
-    var script = document.createElement("script");
-    script.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
-    script.onload = function () {
-      callback(null, window.Tesseract);
-    };
-    script.onerror = function () {
-      callback(new Error("Kon OCR-module niet laden (controleer je internetverbinding)."));
-    };
-    document.head.appendChild(script);
-  }
-
-  function scanPhotoFile(file) {
-    showStatus("OCR-module laden...");
-    loadTesseract(function (err, T) {
-      if (err || !T) {
-        showStatus("Foto scannen mislukt: geen verbinding met OCR-module.");
-        return;
-      }
-      var reader = new FileReader();
-      reader.onload = function (ev) {
-        var img = new Image();
-        img.onload = function () {
-          processSudokuImage(img, T);
-        };
-        img.onerror = function () {
-          showStatus("Kon de gekozen afbeelding niet openen.");
-        };
-        img.src = ev.target.result;
-      };
-      reader.readAsDataURL(file);
-    });
-  }
-
-  function processSudokuImage(img, T) {
-    var size = 900;
-    var canvas = document.createElement("canvas");
-    canvas.width = size;
-    canvas.height = size;
-    var ctx = canvas.getContext("2d");
-
-    // Vierkant uitsnijden rond het midden van de foto
-    var minSide = Math.min(img.width, img.height);
-    var sx = Math.floor((img.width - minSide) / 2);
-    var sy = Math.floor((img.height - minSide) / 2);
-    ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
-
-    var cellSize = size / 9;
-    var margin = Math.floor(cellSize * 0.16);
-    var innerSize = Math.floor(cellSize - margin * 2);
-
-    var cellCanvas = document.createElement("canvas");
-    cellCanvas.width = innerSize * 2;
-    cellCanvas.height = innerSize * 2;
-    var cCtx = cellCanvas.getContext("2d");
-
-    var cellsToScan = [];
-    for (var r = 0; r < 9; r++) {
-      for (var c = 0; c < 9; c++) {
-        var x0 = Math.floor(c * cellSize + margin);
-        var y0 = Math.floor(r * cellSize + margin);
-        var imgData = ctx.getImageData(x0, y0, innerSize, innerSize).data;
-
-        // Tel donkere pixels om lege vakjes over te slaan
-        var darkCount = 0;
-        var totalPx = innerSize * innerSize;
-        for (var p = 0; p < imgData.length; p += 4) {
-          var lum = 0.299 * imgData[p] + 0.587 * imgData[p + 1] + 0.114 * imgData[p + 2];
-          if (lum < 130) darkCount++;
-        }
-        var ratio = darkCount / totalPx;
-        if (ratio > 0.03 && ratio < 0.55) {
-          cCtx.fillStyle = "#ffffff";
-          cCtx.fillRect(0, 0, cellCanvas.width, cellCanvas.height);
-          cCtx.drawImage(canvas, x0, y0, innerSize, innerSize, 0, 0, cellCanvas.width, cellCanvas.height);
-          cellsToScan.push({
-            idx: r * 9 + c,
-            dataUrl: cellCanvas.toDataURL("image/png")
-          });
-        }
-      }
-    }
-
-    if (cellsToScan.length === 0) {
-      showStatus("Geen cijfers gevonden. Richt de camera recht op het 9x9-sudoku-raster.");
-      return;
-    }
-
-    pushHistory();
-    state = createEmptyState();
-
-    T.createWorker("eng").then(function (worker) {
-      return worker.setParameters({ tessedit_char_whitelist: "123456789" }).then(function () {
-        var step = 0;
-        function nextCell() {
-          if (step >= cellsToScan.length) {
-            worker.terminate();
-            saveToStorage();
-            renderAll();
-            showStatus("Foto ingelezen (" + cellsToScan.length + " vakjes gecontroleerd). Controleer de cijfers even en tik waar nodig om te corrigeren.");
-            return;
-          }
-          var item = cellsToScan[step];
-          showStatus("Cijfers herkennen... (" + (step + 1) + " / " + cellsToScan.length + ")");
-          worker.recognize(item.dataUrl).then(function (res) {
-            var txt = (res && res.data && res.data.text ? res.data.text : "").replace(/[^1-9]/g, "");
-            if (txt.length >= 1) {
-              state[item.idx].definite = txt.charAt(0);
-            }
-            step++;
-            nextCell();
-          }).catch(function () {
-            step++;
-            nextCell();
-          });
-        }
-        nextCell();
-      });
-    }).catch(function () {
-      showStatus("Kon OCR-herkenning niet starten.");
-    });
-  }
-
   function bindControls() {
     document.getElementById("modeColorBtn").addEventListener("click", function () { setInputMode("color"); });
     document.getElementById("modeNoteBtn").addEventListener("click", function () { setInputMode("note"); });
@@ -1319,20 +1263,12 @@ window.onerror = function (msg, url, line) {
       })(toolBtns[t]);
     }
 
+    lockStartBtn.addEventListener("click", toggleLockStart);
+    resetStartBtn.addEventListener("click", resetToStart);
+
     document.getElementById("hintBtn").addEventListener("click", function () {
       var tech = findTechniqueHint();
       showStatus("Richting: kijk naar een " + tech + ".");
-    });
-
-    var photoInput = document.getElementById("photoInput");
-    document.getElementById("photoBtn").addEventListener("click", function () {
-      photoInput.value = "";
-      photoInput.click();
-    });
-
-    photoInput.addEventListener("change", function (e) {
-      var file = e.target.files && e.target.files[0];
-      if (file) scanPhotoFile(file);
     });
 
     document.getElementById("saveBtn").addEventListener("click", saveSnapshot);
@@ -1348,10 +1284,17 @@ window.onerror = function (msg, url, line) {
     });
 
     document.getElementById("clearAllBtn").addEventListener("click", function () {
+      if (startLocked && startState) {
+        showStatus("De beginversie is vergrendeld. Gebruik 'Terug naar start' of ontgrendel eerst de start.");
+        return;
+      }
       pushHistory();
       state = createEmptyState();
+      startState = null;
+      startLocked = false;
       statusBannerEl.style.display = "none";
       saveToStorage();
+      updateStartUI();
       renderAll();
     });
   }
@@ -1361,6 +1304,7 @@ window.onerror = function (msg, url, line) {
   buildDigitPad();
   buildGrid();
   bindControls();
+  updateStartUI();
   renderAll();
 })();
 </script>
