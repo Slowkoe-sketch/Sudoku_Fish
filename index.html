@@ -144,7 +144,7 @@ body {
   color: #ffffff;
 }
 
-/* Gecentreerde balk met geselecteerde cijfers in hardere kleur */
+/* Gecentreerde balk met geselecteerde cijfers in hardere kleur (oplopend) */
 .sim-bar {
   display: none;
   justify-content: center;
@@ -314,7 +314,7 @@ window.onerror = function (msg, url, line) {
 };
 
 (function () {
-  var STORAGE_KEY = "sudoku_15star_scratchpad_v16";
+  var STORAGE_KEY = "sudoku_15star_scratchpad_v17";
 
   var DIGIT_THEME = {
     "1": { fill: "#fca5a5", hard: "#ef4444", text: "#991b1b" },
@@ -367,6 +367,12 @@ window.onerror = function (msg, url, line) {
   var autoRemoveBtn = document.getElementById("autoRemoveBtn");
   var lockStartBtn = document.getElementById("lockStartBtn");
   var resetStartBtn = document.getElementById("resetStartBtn");
+
+  function sortDigitsAsc(arr) {
+    return arr.slice().sort(function (a, b) {
+      return Number(a) - Number(b);
+    });
+  }
 
   function showStatus(text) {
     statusBannerEl.style.display = "block";
@@ -494,8 +500,9 @@ window.onerror = function (msg, url, line) {
   }
 
   function syncActiveSimDigit() {
-    if (activeSimDigit !== "erase" && selectedDigits.indexOf(activeSimDigit) === -1) {
-      activeSimDigit = selectedDigits[0] || "1";
+    var ordered = sortDigitsAsc(selectedDigits);
+    if (activeSimDigit !== "erase" && ordered.indexOf(activeSimDigit) === -1) {
+      activeSimDigit = ordered[0] || "1";
     }
   }
 
@@ -510,11 +517,12 @@ window.onerror = function (msg, url, line) {
       if (idx !== -1) {
         if (selectedDigits.length > 1) {
           selectedDigits.splice(idx, 1);
-          activeDigit = selectedDigits[selectedDigits.length - 1];
+          activeDigit = sortDigitsAsc(selectedDigits)[selectedDigits.length - 1];
         }
       } else {
         selectedDigits.push(dStr);
       }
+      selectedDigits = sortDigitsAsc(selectedDigits);
     }
     syncActiveSimDigit();
     renderAll();
@@ -550,7 +558,8 @@ window.onerror = function (msg, url, line) {
 
   function buildSimBar() {
     simBarEl.innerHTML = "";
-    for (var i = 0; i < selectedDigits.length; i++) {
+    var ordered = sortDigitsAsc(selectedDigits);
+    for (var i = 0; i < ordered.length; i++) {
       (function (dStr) {
         var theme = DIGIT_THEME[dStr];
         var btn = document.createElement("button");
@@ -568,7 +577,7 @@ window.onerror = function (msg, url, line) {
           renderAll();
         });
         simBarEl.appendChild(btn);
-      })(selectedDigits[i]);
+      })(ordered[i]);
     }
 
     var eraseBtn = document.createElement("button");
@@ -683,9 +692,10 @@ window.onerror = function (msg, url, line) {
     if (multiSelect && cellData.simDigit && DIGIT_THEME[cellData.simDigit]) {
       return DIGIT_THEME[cellData.simDigit].hard;
     }
+    var ordered = sortDigitsAsc(selectedDigits);
     var visibleFills = [];
-    for (var i = 0; i < selectedDigits.length; i++) {
-      var d = selectedDigits[i];
+    for (var i = 0; i < ordered.length; i++) {
+      var d = ordered[i];
       if (cellData.marks[d] && DIGIT_THEME[d]) {
         visibleFills.push(DIGIT_THEME[d].fill);
       }
@@ -1004,6 +1014,8 @@ window.onerror = function (msg, url, line) {
       multiSelect = !multiSelect;
       if (!multiSelect && selectedDigits.length > 0) {
         selectedDigits = [activeDigit];
+      } else {
+        selectedDigits = sortDigitsAsc(selectedDigits);
       }
       syncActiveSimDigit();
       multiSelectBtn.className = "action-btn" + (multiSelect ? " active-toggle" : "");
