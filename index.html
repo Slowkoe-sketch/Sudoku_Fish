@@ -258,13 +258,11 @@ body {
 }
 
 .btn-lock { background: #0f766e; color: #ffffff; }
-.btn-lock.locked { background: #b45309; color: #ffffff; }
-.btn-reset-start { background: #0284c7; color: #ffffff; }
-.btn-reset-start:disabled { background: #94a3b8; opacity: 0.5; cursor: default; }
-.btn-hint { background: #7c3aed; color: #ffffff; }
+.btn-lock.locked { background: #0284c7; color: #ffffff; }
 .btn-save { background: #1e293b; color: #ffffff; }
 .btn-restore { background: #3b82f6; color: #ffffff; }
 .btn-restore:disabled { background: #94a3b8; opacity: 0.5; cursor: default; }
+.btn-hint { background: #7c3aed; color: #ffffff; }
 .btn-clear-sim { background: #fef3c7; color: #92400e; }
 .btn-clear-layer { background: #e2e8f0; color: #1e293b; }
 .btn-clear-all { background: #fee2e2; color: #b91c1c; }
@@ -294,11 +292,10 @@ body {
 <div id="grid" class="grid"></div>
 
 <div class="controls-bottom">
-  <button type="button" id="lockStartBtn" class="btn-bottom btn-lock">Start vastzetten</button>
-  <button type="button" id="resetStartBtn" class="btn-bottom btn-reset-start" disabled>Terug naar start</button>
-  <button type="button" id="hintBtn" class="btn-bottom btn-hint">Hint: Techniek</button>
+  <button type="button" id="startToggleBtn" class="btn-bottom btn-lock">Start vastzetten</button>
   <button type="button" id="saveBtn" class="btn-bottom btn-save">Punt opslaan</button>
   <button type="button" id="restoreBtn" class="btn-bottom btn-restore" disabled>Herstel punt</button>
+  <button type="button" id="hintBtn" class="btn-bottom btn-hint">Hint: Techniek</button>
   <button type="button" id="clearSimBtn" class="btn-bottom btn-clear-sim">Simulatie wissen</button>
   <button type="button" id="clearLayerBtn" class="btn-bottom btn-clear-layer">Markering wissen</button>
   <button type="button" id="clearAllBtn" class="btn-bottom btn-clear-all">Alles wissen</button>
@@ -314,7 +311,7 @@ window.onerror = function (msg, url, line) {
 };
 
 (function () {
-  var STORAGE_KEY = "sudoku_15star_scratchpad_v19";
+  var STORAGE_KEY = "sudoku_15star_scratchpad_v21";
 
   var DIGIT_THEME = {
     "1": { fill: "#fca5a5", hard: "#ef4444", text: "#991b1b" },
@@ -365,8 +362,7 @@ window.onerror = function (msg, url, line) {
   var restoreBtn = document.getElementById("restoreBtn");
   var multiSelectBtn = document.getElementById("multiSelectBtn");
   var autoRemoveBtn = document.getElementById("autoRemoveBtn");
-  var lockStartBtn = document.getElementById("lockStartBtn");
-  var resetStartBtn = document.getElementById("resetStartBtn");
+  var startToggleBtn = document.getElementById("startToggleBtn");
 
   function sortDigitsAsc(arr) {
     return arr.slice().sort(function (a, b) {
@@ -425,17 +421,15 @@ window.onerror = function (msg, url, line) {
 
   function updateStartUI() {
     if (startLocked && startState) {
-      lockStartBtn.textContent = "Start vergrendeld (ontgrendel)";
-      lockStartBtn.className = "btn-bottom btn-lock locked";
-      resetStartBtn.disabled = false;
+      startToggleBtn.textContent = "Terug naar start";
+      startToggleBtn.className = "btn-bottom btn-lock locked";
     } else {
-      lockStartBtn.textContent = "Start vastzetten";
-      lockStartBtn.className = "btn-bottom btn-lock";
-      resetStartBtn.disabled = !startState;
+      startToggleBtn.textContent = "Start vastzetten";
+      startToggleBtn.className = "btn-bottom btn-lock";
     }
   }
 
-  function toggleLockStart() {
+  function handleStartToggle() {
     if (!startLocked) {
       var hasAny = false;
       for (var i = 0; i < 81; i++) {
@@ -451,21 +445,14 @@ window.onerror = function (msg, url, line) {
       saveToStorage();
       updateStartUI();
       renderAll();
-    } else {
-      startLocked = false;
+    } else if (startState) {
+      pushHistory();
+      state = JSON.parse(JSON.stringify(startState));
+      hideStatus();
       saveToStorage();
       updateStartUI();
       renderAll();
     }
-  }
-
-  function resetToStart() {
-    if (!startState) return;
-    pushHistory();
-    state = JSON.parse(JSON.stringify(startState));
-    hideStatus();
-    saveToStorage();
-    renderAll();
   }
 
   function pushHistory() {
@@ -1027,8 +1014,7 @@ window.onerror = function (msg, url, line) {
     });
 
     undoBtn.addEventListener("click", undo);
-    lockStartBtn.addEventListener("click", toggleLockStart);
-    resetStartBtn.addEventListener("click", resetToStart);
+    startToggleBtn.addEventListener("click", handleStartToggle);
 
     document.getElementById("hintBtn").addEventListener("click", function () {
       var tech = findTechniqueHint();
