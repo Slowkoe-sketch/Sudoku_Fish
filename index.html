@@ -98,29 +98,20 @@ body {
   flex-wrap: wrap;
 }
 
-.pill-group {
-  display: flex;
-  background: #e2e8f0;
-  padding: 3px;
-  border-radius: 10px;
-  gap: 3px;
-}
-
-.pill-btn {
-  padding: 6px 10px;
+.def-toggle-btn {
+  padding: 7px 14px;
   font-size: 13px;
   font-weight: bold;
-  border: none;
-  border-radius: 7px;
-  background: transparent;
-  color: #475569;
+  border: 2px solid #0f172a;
+  border-radius: 9px;
+  background: #ffffff;
+  color: #0f172a;
   cursor: pointer;
 }
 
-.pill-btn.active {
-  background: #ffffff;
-  color: #0f172a;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+.def-toggle-btn.active {
+  background: #0f172a;
+  color: #ffffff;
 }
 
 .action-row {
@@ -149,49 +140,6 @@ body {
   background: #1e293b;
   border-color: #1e293b;
   color: #ffffff;
-}
-
-.digit-pad {
-  display: none;
-  grid-template-columns: repeat(10, 1fr);
-  gap: 4px;
-}
-
-.digit-pad.visible {
-  display: grid;
-}
-
-.digit-btn {
-  padding: 8px 0;
-  font-size: 15px;
-  font-weight: bold;
-  border: 2px solid #cbd5e1;
-  border-radius: 8px;
-  background: #ffffff;
-  color: #0f172a;
-  cursor: pointer;
-}
-
-.digit-btn.active {
-  background: #2563eb !important;
-  border-color: #2563eb !important;
-  color: #ffffff !important;
-}
-
-.digit-btn.definite-mode.active {
-  background: #0f172a !important;
-  border-color: #0f172a !important;
-  color: #ffffff !important;
-}
-
-.digit-btn.strike-mode.active {
-  background: #dc2626 !important;
-  border-color: #dc2626 !important;
-  color: #ffffff !important;
-}
-
-.digit-btn.hidden-strike {
-  display: none;
 }
 
 .grid {
@@ -301,11 +249,7 @@ body {
   <div class="layer-bar" id="layerBar"></div>
 
   <div class="mode-row">
-    <div class="pill-group">
-      <button type="button" id="modeColorBtn" class="pill-btn active">Kleurvlakken</button>
-      <button type="button" id="modeNoteBtn" class="pill-btn">Potlood</button>
-      <button type="button" id="modeDefiniteBtn" class="pill-btn">Definitief</button>
-    </div>
+    <button type="button" id="definiteModeBtn" class="def-toggle-btn">Definitief</button>
 
     <div class="action-row">
       <button type="button" id="multiSelectBtn" class="action-btn">Meerdere: uit</button>
@@ -313,8 +257,6 @@ body {
       <button type="button" id="undoBtn" class="action-btn" disabled>Undo</button>
     </div>
   </div>
-
-  <div class="digit-pad" id="digitPad"></div>
 </div>
 
 <div id="grid" class="grid"></div>
@@ -325,7 +267,7 @@ body {
   <button type="button" id="hintBtn" class="btn-bottom btn-hint">Hint: Techniek</button>
   <button type="button" id="saveBtn" class="btn-bottom btn-save">Punt opslaan</button>
   <button type="button" id="restoreBtn" class="btn-bottom btn-restore" disabled>Herstel punt</button>
-  <button type="button" id="clearLayerBtn" class="btn-bottom btn-clear-layer">Kleur wissen</button>
+  <button type="button" id="clearLayerBtn" class="btn-bottom btn-clear-layer">Markering wissen</button>
   <button type="button" id="clearAllBtn" class="btn-bottom btn-clear-all">Alles wissen</button>
 </div>
 
@@ -339,7 +281,7 @@ window.onerror = function (msg, url, line) {
 };
 
 (function () {
-  var STORAGE_KEY = "sudoku_15star_scratchpad_v10";
+  var STORAGE_KEY = "sudoku_15star_scratchpad_v11";
 
   var DIGIT_THEME = {
     "1": { fill: "#fca5a5", text: "#b91c1c" },
@@ -359,8 +301,8 @@ window.onerror = function (msg, url, line) {
       arr.push({
         definite: null,
         given: false,
-        notes: {},
-        marks: {}
+        notes: {},     // { "1": "on" | "struck", ... }
+        marks: {}      // { "1": true, ... }
       });
     }
     return arr;
@@ -375,15 +317,14 @@ window.onerror = function (msg, url, line) {
   var selectedDigits = ["1"];
   var showAllNotes = false;
   var multiSelect = false;
-  var inputMode = "color";
+  var definiteMode = false;
   var autoStrike = true;
   var activeDigit = "1";
-  var noteStrikeMode = false;
 
   var gridEl = document.getElementById("grid");
   var layerBarEl = document.getElementById("layerBar");
-  var digitPadEl = document.getElementById("digitPad");
   var statusBannerEl = document.getElementById("statusBanner");
+  var definiteModeBtn = document.getElementById("definiteModeBtn");
   var undoBtn = document.getElementById("undoBtn");
   var restoreBtn = document.getElementById("restoreBtn");
   var multiSelectBtn = document.getElementById("multiSelectBtn");
@@ -532,7 +473,6 @@ window.onerror = function (msg, url, line) {
         selectedDigits.push(dStr);
       }
     }
-    updateDigitPadUI();
     renderAll();
   }
 
@@ -564,70 +504,6 @@ window.onerror = function (msg, url, line) {
     layerBarEl.appendChild(allBtn);
   }
 
-  function buildDigitPad() {
-    digitPadEl.innerHTML = "";
-    for (var d = 1; d <= 9; d++) {
-      (function (digitStr) {
-        var btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "digit-btn";
-        btn.setAttribute("data-digit", digitStr);
-        btn.textContent = digitStr;
-        btn.addEventListener("click", function () {
-          activeDigit = digitStr;
-          if (!multiSelect) {
-            selectedDigits = [digitStr];
-          }
-          updateDigitPadUI();
-          renderAll();
-        });
-        digitPadEl.appendChild(btn);
-      })(String(d));
-    }
-    var strikeBtn = document.createElement("button");
-    strikeBtn.type = "button";
-    strikeBtn.className = "digit-btn strike-mode";
-    strikeBtn.id = "noteStrikeBtn";
-    strikeBtn.textContent = "X";
-    strikeBtn.addEventListener("click", function () {
-      noteStrikeMode = !noteStrikeMode;
-      updateDigitPadUI();
-    });
-    digitPadEl.appendChild(strikeBtn);
-    updateDigitPadUI();
-  }
-
-  function updateDigitPadUI() {
-    var dBtns = document.querySelectorAll(".digit-btn[data-digit]");
-    for (var i = 0; i < dBtns.length; i++) {
-      var b = dBtns[i];
-      var dStr = b.getAttribute("data-digit");
-      var isAct = dStr === activeDigit;
-      b.className = "digit-btn" + (isAct ? " active" : "") + (inputMode === "definite" ? " definite-mode" : "");
-      if (!isAct && DIGIT_THEME[dStr]) {
-        b.style.color = DIGIT_THEME[dStr].text;
-        b.style.borderColor = DIGIT_THEME[dStr].text;
-      } else {
-        b.style.color = "";
-        b.style.borderColor = "";
-      }
-    }
-    var strikeBtn = document.getElementById("noteStrikeBtn");
-    if (strikeBtn) {
-      strikeBtn.className = "digit-btn strike-mode" + (noteStrikeMode ? " active" : "") + (inputMode !== "note" ? " hidden-strike" : "");
-    }
-  }
-
-  function setInputMode(mode) {
-    inputMode = mode;
-    document.getElementById("modeColorBtn").className = "pill-btn" + (mode === "color" ? " active" : "");
-    document.getElementById("modeNoteBtn").className = "pill-btn" + (mode === "note" ? " active" : "");
-    document.getElementById("modeDefiniteBtn").className = "pill-btn" + (mode === "definite" ? " active" : "");
-
-    digitPadEl.className = "digit-pad" + (mode === "note" || mode === "definite" ? " visible" : "");
-    updateDigitPadUI();
-  }
-
   function strikeDigitInPeers(cellIdx, digit) {
     var row = Math.floor(cellIdx / 9);
     var col = cellIdx % 9;
@@ -653,7 +529,7 @@ window.onerror = function (msg, url, line) {
   function handleCellClick(idx) {
     var cellData = state[idx];
 
-    if (inputMode === "definite") {
+    if (definiteMode) {
       if (startLocked && cellData.given) {
         return;
       }
@@ -669,23 +545,17 @@ window.onerror = function (msg, url, line) {
           strikeDigitInPeers(idx, activeDigit);
         }
       }
-    } else if (inputMode === "note") {
-      if (startLocked && cellData.given) return;
-      pushHistory();
-      var curNote = cellData.notes[activeDigit];
-      if (!noteStrikeMode) {
-        if (curNote === "on") delete cellData.notes[activeDigit];
-        else cellData.notes[activeDigit] = "on";
-      } else {
-        if (curNote === "struck") cellData.notes[activeDigit] = "on";
-        else cellData.notes[activeDigit] = "struck";
-      }
     } else {
+      // Kleurvlak én potloodcijfer voor het geselecteerde cijfer tegelijk aan/uit zetten
       pushHistory();
-      if (cellData.marks[activeDigit]) {
+      var hasMark = Boolean(cellData.marks[activeDigit]);
+      var hasNote = cellData.notes[activeDigit] === "on";
+      if (hasMark && hasNote) {
         delete cellData.marks[activeDigit];
+        delete cellData.notes[activeDigit];
       } else {
         cellData.marks[activeDigit] = true;
+        cellData.notes[activeDigit] = "on";
       }
     }
 
@@ -740,6 +610,8 @@ window.onerror = function (msg, url, line) {
   }
 
   function renderAll() {
+    definiteModeBtn.className = "def-toggle-btn" + (definiteMode ? " active" : "");
+
     var topBtns = document.querySelectorAll(".layer-btn");
     for (var b = 0; b < topBtns.length; b++) {
       var attr = topBtns[b].getAttribute("data-digit");
@@ -762,19 +634,18 @@ window.onerror = function (msg, url, line) {
       cellEl.innerHTML = "";
       cellEl.style.background = getCellFillBackground(cellData);
 
-      // Potloodcijfers zichtbaar houden bij kleurvlakken én bij 'Alles'
+      // Potloodcijfers blijven in elke laag en bij 'Alles' zichtbaar
       var notesGrid = document.createElement("div");
       notesGrid.className = "notes-grid";
-      var anyShown = false;
+      var anyNote = false;
 
       for (var n = 1; n <= 9; n++) {
         var nStr = String(n);
         var span = document.createElement("span");
         var status = cellData.notes[nStr];
-        var allowed = showAllNotes || selectedDigits.indexOf(nStr) !== -1;
 
-        if (status && allowed) {
-          anyShown = true;
+        if (status) {
+          anyNote = true;
           span.className = "note-num" + (status === "struck" ? " struck" : "");
           span.textContent = nStr;
           if (DIGIT_THEME[nStr]) {
@@ -784,7 +655,7 @@ window.onerror = function (msg, url, line) {
         notesGrid.appendChild(span);
       }
 
-      if (anyShown) {
+      if (anyNote) {
         cellEl.appendChild(notesGrid);
       }
 
@@ -1024,9 +895,10 @@ window.onerror = function (msg, url, line) {
   }
 
   function bindControls() {
-    document.getElementById("modeColorBtn").addEventListener("click", function () { setInputMode("color"); });
-    document.getElementById("modeNoteBtn").addEventListener("click", function () { setInputMode("note"); });
-    document.getElementById("modeDefiniteBtn").addEventListener("click", function () { setInputMode("definite"); });
+    definiteModeBtn.addEventListener("click", function () {
+      definiteMode = !definiteMode;
+      renderAll();
+    });
 
     multiSelectBtn.addEventListener("click", function () {
       multiSelect = !multiSelect;
@@ -1060,7 +932,9 @@ window.onerror = function (msg, url, line) {
       pushHistory();
       for (var i = 0; i < 81; i++) {
         for (var s = 0; s < selectedDigits.length; s++) {
-          delete state[i].marks[selectedDigits[s]];
+          var d = selectedDigits[s];
+          delete state[i].marks[d];
+          delete state[i].notes[d];
         }
       }
       saveToStorage();
@@ -1084,7 +958,6 @@ window.onerror = function (msg, url, line) {
 
   loadFromStorage();
   buildLayerBar();
-  buildDigitPad();
   buildGrid();
   bindControls();
   updateStartUI();
