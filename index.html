@@ -235,12 +235,6 @@ body {
   text-shadow: 0 0 3px #ffffff, 0 0 6px #ffffff;
 }
 
-.definite-num.given-clue {
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 2px;
-}
-
 .notes-grid {
   width: 100%;
   height: 100%;
@@ -248,7 +242,7 @@ body {
   grid-template-columns: repeat(3, 1fr);
   grid-template-rows: repeat(3, 1fr);
   pointer-events: none;
-  z-index: 1;
+  z-index: 2;
 }
 
 .note-num {
@@ -345,19 +339,18 @@ window.onerror = function (msg, url, line) {
 };
 
 (function () {
-  var STORAGE_KEY = "sudoku_15star_scratchpad_v9";
+  var STORAGE_KEY = "sudoku_15star_scratchpad_v10";
 
-  // Elk cijfer 1 t/m 9 heeft een eigen kleur voor het vlak en voor de tekst
   var DIGIT_THEME = {
-    "1": { fill: "#fca5a5", text: "#b91c1c" }, // Rood
-    "2": { fill: "#93c5fd", text: "#1d4ed8" }, // Blauw
-    "3": { fill: "#86efac", text: "#15803d" }, // Groen
-    "4": { fill: "#fcd34d", text: "#b45309" }, // Geel/Amber
-    "5": { fill: "#d8b4fe", text: "#7e22ce" }, // Paars
-    "6": { fill: "#67e8f9", text: "#0e7490" }, // Cyaan
-    "7": { fill: "#f9a8d4", text: "#be185d" }, // Roze
-    "8": { fill: "#a5b4fc", text: "#4338ca" }, // Indigo
-    "9": { fill: "#bef264", text: "#4d7c0f" }  // Limoen/Olijf
+    "1": { fill: "#fca5a5", text: "#b91c1c" },
+    "2": { fill: "#93c5fd", text: "#1d4ed8" },
+    "3": { fill: "#86efac", text: "#15803d" },
+    "4": { fill: "#fcd34d", text: "#b45309" },
+    "5": { fill: "#d8b4fe", text: "#7e22ce" },
+    "6": { fill: "#67e8f9", text: "#0e7490" },
+    "7": { fill: "#f9a8d4", text: "#be185d" },
+    "8": { fill: "#a5b4fc", text: "#4338ca" },
+    "9": { fill: "#bef264", text: "#4d7c0f" }
   };
 
   function createEmptyState() {
@@ -366,8 +359,8 @@ window.onerror = function (msg, url, line) {
       arr.push({
         definite: null,
         given: false,
-        notes: {},     // { "1": "on" | "struck", ... }
-        marks: {}      // { "1": true, ... } welke cijferkleurvlakjes in dit vakje staan
+        notes: {},
+        marks: {}
       });
     }
     return arr;
@@ -379,10 +372,10 @@ window.onerror = function (msg, url, line) {
   var history = [];
   var snapshot = null;
 
-  var selectedDigits = ["1"]; // Eén cijfer (Swordfish/Jellyfish) of meerdere cijfers
-  var showAllNotes = false;  // True wanneer op 'Alles' is geklikt
+  var selectedDigits = ["1"];
+  var showAllNotes = false;
   var multiSelect = false;
-  var inputMode = "color";   // "color", "note", "definite"
+  var inputMode = "color";
   var autoStrike = true;
   var activeDigit = "1";
   var noteStrikeMode = false;
@@ -401,6 +394,10 @@ window.onerror = function (msg, url, line) {
   function showStatus(text) {
     statusBannerEl.style.display = "block";
     statusBannerEl.textContent = text;
+  }
+
+  function hideStatus() {
+    statusBannerEl.style.display = "none";
   }
 
   function sanitizeGrid(rawArr) {
@@ -462,20 +459,19 @@ window.onerror = function (msg, url, line) {
         if (state[i].definite) hasAny = true;
       }
       if (!hasAny) {
-        showStatus("Vul eerst de startcijfers in (via Definitief) voordat je de start vastzet.");
         return;
       }
       startState = JSON.parse(JSON.stringify(state));
       startLocked = true;
+      hideStatus();
       saveToStorage();
       updateStartUI();
       renderAll();
-      showStatus("Beginversie vastgezet. Je kunt nu vrij kladden en altijd terugkeren naar deze start.");
     } else {
       startLocked = false;
       saveToStorage();
       updateStartUI();
-      showStatus("Start ontgrendeld.");
+      renderAll();
     }
   }
 
@@ -483,10 +479,9 @@ window.onerror = function (msg, url, line) {
     if (!startState) return;
     pushHistory();
     state = JSON.parse(JSON.stringify(startState));
-    statusBannerEl.style.display = "none";
+    hideStatus();
     saveToStorage();
     renderAll();
-    showStatus("Teruggekeerd naar de vastgezette beginversie.");
   }
 
   function pushHistory() {
@@ -660,14 +655,15 @@ window.onerror = function (msg, url, line) {
 
     if (inputMode === "definite") {
       if (startLocked && cellData.given) {
-        showStatus("Dit is een vastgezet startcijfer. Ontgrendel de start om dit te wijzigen.");
         return;
       }
       pushHistory();
       if (cellData.definite === activeDigit) {
         cellData.definite = null;
+        cellData.given = false;
       } else {
         cellData.definite = activeDigit;
+        cellData.given = false;
         cellData.notes = {};
         if (autoStrike) {
           strikeDigitInPeers(idx, activeDigit);
@@ -685,7 +681,6 @@ window.onerror = function (msg, url, line) {
         else cellData.notes[activeDigit] = "struck";
       }
     } else {
-      // Kleurvlakken invullen op basis van actieve cijferkleur
       pushHistory();
       if (cellData.marks[activeDigit]) {
         delete cellData.marks[activeDigit];
@@ -721,6 +716,7 @@ window.onerror = function (msg, url, line) {
   }
 
   function getCellFillBackground(cellData) {
+    if (showAllNotes) return "#ffffff";
     var visibleFills = [];
     for (var i = 0; i < selectedDigits.length; i++) {
       var d = selectedDigits[i];
@@ -766,18 +762,7 @@ window.onerror = function (msg, url, line) {
       cellEl.innerHTML = "";
       cellEl.style.background = getCellFillBackground(cellData);
 
-      if (cellData.definite) {
-        var defEl = document.createElement("span");
-        defEl.className = "definite-num" + (cellData.given ? " given-clue" : "");
-        defEl.textContent = cellData.definite;
-        if (DIGIT_THEME[cellData.definite]) {
-          defEl.style.color = DIGIT_THEME[cellData.definite].text;
-        }
-        cellEl.appendChild(defEl);
-        continue;
-      }
-
-      // Toon potloodstreepjes: als 'Alles' actief is alle potloodcijfers, anders alleen geselecteerde cijfers
+      // Potloodcijfers zichtbaar houden bij kleurvlakken én bij 'Alles'
       var notesGrid = document.createElement("div");
       notesGrid.className = "notes-grid";
       var anyShown = false;
@@ -801,6 +786,18 @@ window.onerror = function (msg, url, line) {
 
       if (anyShown) {
         cellEl.appendChild(notesGrid);
+      }
+
+      if (cellData.definite) {
+        var defEl = document.createElement("span");
+        defEl.className = "definite-num";
+        defEl.textContent = cellData.definite;
+        if (cellData.given) {
+          defEl.style.color = "#0f172a";
+        } else if (DIGIT_THEME[cellData.definite]) {
+          defEl.style.color = DIGIT_THEME[cellData.definite].text;
+        }
+        cellEl.appendChild(defEl);
       }
     }
   }
@@ -1072,14 +1069,13 @@ window.onerror = function (msg, url, line) {
 
     document.getElementById("clearAllBtn").addEventListener("click", function () {
       if (startLocked && startState) {
-        showStatus("De beginversie is vergrendeld. Gebruik 'Terug naar start' of ontgrendel eerst de start.");
         return;
       }
       pushHistory();
       state = createEmptyState();
       startState = null;
       startLocked = false;
-      statusBannerEl.style.display = "none";
+      hideStatus();
       saveToStorage();
       updateStartUI();
       renderAll();
