@@ -142,6 +142,45 @@ body {
   color: #ffffff;
 }
 
+/* Simulatiekleuren-balk (zichtbaar wanneer Meerdere: aan staat) */
+.sim-bar {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  background: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 7px 9px;
+}
+
+.sim-bar.visible {
+  display: flex;
+}
+
+.sim-label {
+  font-size: 12px;
+  font-weight: bold;
+  color: #334155;
+  margin-right: 2px;
+}
+
+.sim-swatch {
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: bold;
+  border-radius: 7px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  color: #0f172a;
+}
+
+.sim-swatch.active {
+  border-color: #0f172a;
+  outline: 2px solid #0f172a;
+  outline-offset: -1px;
+}
+
 .grid {
   display: grid;
   grid-template-columns: repeat(9, 40px);
@@ -230,6 +269,7 @@ body {
 .btn-save { background: #1e293b; color: #ffffff; }
 .btn-restore { background: #3b82f6; color: #ffffff; }
 .btn-restore:disabled { background: #94a3b8; opacity: 0.5; cursor: default; }
+.btn-clear-sim { background: #fef3c7; color: #92400e; }
 .btn-clear-layer { background: #e2e8f0; color: #1e293b; }
 .btn-clear-all { background: #fee2e2; color: #b91c1c; }
 </style>
@@ -251,6 +291,14 @@ body {
       <button type="button" id="undoBtn" class="action-btn" disabled>Undo</button>
     </div>
   </div>
+
+  <div id="simBar" class="sim-bar">
+    <span class="sim-label">Simulatiekleur:</span>
+    <button type="button" class="sim-swatch active" data-sim="simA" style="background:#bae6fd; border-color:#0284c7;">Keten A</button>
+    <button type="button" class="sim-swatch" data-sim="simB" style="background:#fed7aa; border-color:#ea580c;">Keten B</button>
+    <button type="button" class="sim-swatch" data-sim="simC" style="background:#e9d5ff; border-color:#9333ea;">Keten C</button>
+    <button type="button" class="sim-swatch" data-sim="erase" style="background:#f1f5f9; border-color:#64748b;">Gum</button>
+  </div>
 </div>
 
 <div id="grid" class="grid"></div>
@@ -261,6 +309,7 @@ body {
   <button type="button" id="hintBtn" class="btn-bottom btn-hint">Hint: Techniek</button>
   <button type="button" id="saveBtn" class="btn-bottom btn-save">Punt opslaan</button>
   <button type="button" id="restoreBtn" class="btn-bottom btn-restore" disabled>Herstel punt</button>
+  <button type="button" id="clearSimBtn" class="btn-bottom btn-clear-sim">Simulatie wissen</button>
   <button type="button" id="clearLayerBtn" class="btn-bottom btn-clear-layer">Markering wissen</button>
   <button type="button" id="clearAllBtn" class="btn-bottom btn-clear-all">Alles wissen</button>
 </div>
@@ -275,7 +324,7 @@ window.onerror = function (msg, url, line) {
 };
 
 (function () {
-  var STORAGE_KEY = "sudoku_15star_scratchpad_v12";
+  var STORAGE_KEY = "sudoku_15star_scratchpad_v13";
 
   var DIGIT_THEME = {
     "1": { fill: "#fca5a5", text: "#b91c1c" },
@@ -289,6 +338,12 @@ window.onerror = function (msg, url, line) {
     "9": { fill: "#bef264", text: "#4d7c0f" }
   };
 
+  var SIM_COLORS = {
+    simA: "#bae6fd",
+    simB: "#fed7aa",
+    simC: "#e9d5ff"
+  };
+
   function createEmptyState() {
     var arr = [];
     for (var i = 0; i < 81; i++) {
@@ -296,7 +351,8 @@ window.onerror = function (msg, url, line) {
         definite: null,
         given: false,
         notes: {},
-        marks: {}
+        marks: {},
+        sim: null
       });
     }
     return arr;
@@ -311,12 +367,14 @@ window.onerror = function (msg, url, line) {
   var selectedDigits = ["1"];
   var showAllNotes = false;
   var multiSelect = false;
+  var activeSimColor = "simA";
   var definiteMode = false;
   var autoRemoveNotes = true;
   var activeDigit = "1";
 
   var gridEl = document.getElementById("grid");
   var layerBarEl = document.getElementById("layerBar");
+  var simBarEl = document.getElementById("simBar");
   var statusBannerEl = document.getElementById("statusBanner");
   var definiteModeBtn = document.getElementById("definiteModeBtn");
   var undoBtn = document.getElementById("undoBtn");
@@ -344,7 +402,8 @@ window.onerror = function (msg, url, line) {
         definite: c.definite ? String(c.definite) : null,
         given: Boolean(c.given),
         notes: c.notes && typeof c.notes === "object" ? JSON.parse(JSON.stringify(c.notes)) : {},
-        marks: c.marks && typeof c.marks === "object" ? JSON.parse(JSON.stringify(c.marks)) : {}
+        marks: c.marks && typeof c.marks === "object" ? JSON.parse(JSON.stringify(c.marks)) : {},
+        sim: c.sim && SIM_COLORS[c.sim] ? c.sim : null
       });
     }
     return next;
@@ -537,6 +596,16 @@ window.onerror = function (msg, url, line) {
           removeDigitInPeers(idx, activeDigit);
         }
       }
+    } else if (multiSelect && !showAllNotes) {
+      // In simulatie-modus met meerdere cijfers: vul simulatiekleur in zonder de gekozen cijfers/notities te wijzigen
+      pushHistory();
+      if (activeSimColor === "erase") {
+        cellData.sim = null;
+      } else if (cellData.sim === activeSimColor) {
+        cellData.sim = null;
+      } else {
+        cellData.sim = activeSimColor;
+      }
     } else {
       pushHistory();
       var hasMark = Boolean(cellData.marks[activeDigit]);
@@ -578,6 +647,9 @@ window.onerror = function (msg, url, line) {
 
   function getCellFillBackground(cellData) {
     if (showAllNotes) return "#ffffff";
+    if (multiSelect && cellData.sim && SIM_COLORS[cellData.sim]) {
+      return SIM_COLORS[cellData.sim];
+    }
     var visibleFills = [];
     for (var i = 0; i < selectedDigits.length; i++) {
       var d = selectedDigits[i];
@@ -602,6 +674,13 @@ window.onerror = function (msg, url, line) {
 
   function renderAll() {
     definiteModeBtn.className = "def-toggle-btn" + (definiteMode ? " active" : "");
+    simBarEl.className = "sim-bar" + (multiSelect && !showAllNotes ? " visible" : "");
+
+    var simBtns = document.querySelectorAll(".sim-swatch");
+    for (var s = 0; s < simBtns.length; s++) {
+      var sKey = simBtns[s].getAttribute("data-sim");
+      simBtns[s].className = "sim-swatch" + (sKey === activeSimColor ? " active" : "");
+    }
 
     var topBtns = document.querySelectorAll(".layer-btn");
     for (var b = 0; b < topBtns.length; b++) {
@@ -633,8 +712,9 @@ window.onerror = function (msg, url, line) {
         var nStr = String(n);
         var span = document.createElement("span");
         var status = cellData.notes[nStr];
+        var showInCurrentView = status && (showAllNotes || !multiSelect || selectedDigits.indexOf(nStr) !== -1);
 
-        if (status) {
+        if (showInCurrentView) {
           anyNote = true;
           span.className = "note-num";
           span.textContent = nStr;
@@ -898,6 +978,16 @@ window.onerror = function (msg, url, line) {
       renderAll();
     });
 
+    var simBtns = document.querySelectorAll(".sim-swatch");
+    for (var s = 0; s < simBtns.length; s++) {
+      (function (btn) {
+        btn.addEventListener("click", function () {
+          activeSimColor = btn.getAttribute("data-sim");
+          renderAll();
+        });
+      })(simBtns[s]);
+    }
+
     autoRemoveBtn.addEventListener("click", function () {
       autoRemoveNotes = !autoRemoveNotes;
       autoRemoveBtn.className = "action-btn" + (autoRemoveNotes ? " active-toggle" : "");
@@ -915,6 +1005,15 @@ window.onerror = function (msg, url, line) {
 
     document.getElementById("saveBtn").addEventListener("click", saveSnapshot);
     restoreBtn.addEventListener("click", restoreSnapshot);
+
+    document.getElementById("clearSimBtn").addEventListener("click", function () {
+      pushHistory();
+      for (var i = 0; i < 81; i++) {
+        state[i].sim = null;
+      }
+      saveToStorage();
+      renderAll();
+    });
 
     document.getElementById("clearLayerBtn").addEventListener("click", function () {
       pushHistory();
