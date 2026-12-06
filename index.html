@@ -312,7 +312,7 @@ window.onerror = function (msg, url, line) {
 };
 
 (function () {
-  var STORAGE_KEY = "sudoku_15star_scratchpad_v23";
+  var STORAGE_KEY = "sudoku_15star_scratchpad_v24";
 
   var DIGIT_THEME = {
     "1": { fill: "#fca5a5", hard: "#ef4444", text: "#991b1b" },
@@ -348,6 +348,7 @@ window.onerror = function (msg, url, line) {
 
   var selectedDigits = ["1"];
   var showAllNotes = false;
+  var allNotesInMulti = false;
   var multiSelect = false;
   var activeSimDigit = "1";
   var definiteMode = false;
@@ -498,6 +499,7 @@ window.onerror = function (msg, url, line) {
 
   function selectTopDigit(dStr) {
     showAllNotes = false;
+    allNotesInMulti = false;
     activeDigit = dStr;
 
     if (!multiSelect) {
@@ -515,6 +517,17 @@ window.onerror = function (msg, url, line) {
       selectedDigits = sortDigitsAsc(selectedDigits);
     }
     syncActiveSimDigit();
+    renderAll();
+  }
+
+  function handleAllClick() {
+    if (multiSelect) {
+      showAllNotes = false;
+      allNotesInMulti = !allNotesInMulti;
+    } else {
+      allNotesInMulti = false;
+      showAllNotes = !showAllNotes;
+    }
     renderAll();
   }
 
@@ -539,10 +552,7 @@ window.onerror = function (msg, url, line) {
     allBtn.className = "layer-btn";
     allBtn.setAttribute("data-digit", "all");
     allBtn.textContent = "Alles";
-    allBtn.addEventListener("click", function () {
-      showAllNotes = !showAllNotes;
-      renderAll();
-    });
+    allBtn.addEventListener("click", handleAllClick);
     layerBarEl.appendChild(allBtn);
   }
 
@@ -629,7 +639,7 @@ window.onerror = function (msg, url, line) {
           removeDigitInPeers(idx, activeDigit);
         }
       }
-    } else if (multiSelect && !showAllNotes) {
+    } else if (multiSelect && !showAllNotes && !allNotesInMulti) {
       pushHistory();
       if (activeSimDigit === "erase") {
         cellData.simDigit = null;
@@ -679,7 +689,7 @@ window.onerror = function (msg, url, line) {
 
   function getCellFillBackground(cellData) {
     if (showAllNotes) return "#ffffff";
-    if (multiSelect && cellData.simDigit && DIGIT_THEME[cellData.simDigit]) {
+    if (multiSelect && !allNotesInMulti && cellData.simDigit && DIGIT_THEME[cellData.simDigit]) {
       return DIGIT_THEME[cellData.simDigit].hard;
     }
     var ordered = sortDigitsAsc(selectedDigits);
@@ -710,19 +720,20 @@ window.onerror = function (msg, url, line) {
   function renderAll() {
     definiteModeBtn.className = "def-toggle-btn" + (definiteMode ? " active" : "");
 
-    var showSim = multiSelect && !showAllNotes;
+    var showSim = multiSelect && !showAllNotes && !allNotesInMulti;
     simBarEl.className = "sim-bar" + (showSim ? " visible" : "");
     if (showSim) {
       buildSimBar();
     }
 
+    var isAllActive = showAllNotes || (multiSelect && allNotesInMulti);
     var topBtns = document.querySelectorAll(".layer-btn");
     for (var b = 0; b < topBtns.length; b++) {
       var attr = topBtns[b].getAttribute("data-digit");
       if (attr === "all") {
-        topBtns[b].className = "layer-btn" + (showAllNotes ? " active-all" : "");
+        topBtns[b].className = "layer-btn" + (isAllActive ? " active-all" : "");
       } else {
-        var isSel = !showAllNotes && selectedDigits.indexOf(attr) !== -1;
+        var isSel = !isAllActive && selectedDigits.indexOf(attr) !== -1;
         var theme = DIGIT_THEME[attr];
         topBtns[b].className = "layer-btn" + (isSel ? " selected" : "");
         topBtns[b].style.background = theme ? theme.fill : "#ffffff";
@@ -746,7 +757,12 @@ window.onerror = function (msg, url, line) {
         var nStr = String(n);
         var span = document.createElement("span");
         var status = cellData.notes[nStr];
-        var showInCurrentView = status && (showAllNotes || !multiSelect || selectedDigits.indexOf(nStr) !== -1);
+        var showInCurrentView = status && (
+          showAllNotes ||
+          (multiSelect && allNotesInMulti) ||
+          (!multiSelect && true) ||
+          (multiSelect && !allNotesInMulti && selectedDigits.indexOf(nStr) !== -1)
+        );
 
         if (showInCurrentView) {
           anyNote = true;
@@ -1007,6 +1023,7 @@ window.onerror = function (msg, url, line) {
 
     multiSelectBtn.addEventListener("click", function () {
       multiSelect = !multiSelect;
+      allNotesInMulti = false;
       if (!multiSelect && selectedDigits.length > 0) {
         selectedDigits = [activeDigit];
       } else {
