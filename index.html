@@ -280,6 +280,7 @@ body {
     <button type="button" id="definiteModeBtn" class="def-toggle-btn">Definitief</button>
 
     <div class="action-row">
+      <button type="button" id="defColorBtn" class="action-btn active-toggle">Def. kleur: aan</button>
       <button type="button" id="multiSelectBtn" class="action-btn">Meerdere: uit</button>
       <button type="button" id="autoRemoveBtn" class="action-btn active-toggle">Auto-wis: aan</button>
       <button type="button" id="undoBtn" class="action-btn" disabled>Undo</button>
@@ -311,7 +312,7 @@ window.onerror = function (msg, url, line) {
 };
 
 (function () {
-  var STORAGE_KEY = "sudoku_15star_scratchpad_v22";
+  var STORAGE_KEY = "sudoku_15star_scratchpad_v23";
 
   var DIGIT_THEME = {
     "1": { fill: "#fca5a5", hard: "#ef4444", text: "#991b1b" },
@@ -350,6 +351,7 @@ window.onerror = function (msg, url, line) {
   var multiSelect = false;
   var activeSimDigit = "1";
   var definiteMode = false;
+  var definiteColorEnabled = true;
   var autoRemoveNotes = true;
   var activeDigit = "1";
 
@@ -358,6 +360,7 @@ window.onerror = function (msg, url, line) {
   var simBarEl = document.getElementById("simBar");
   var statusBannerEl = document.getElementById("statusBanner");
   var definiteModeBtn = document.getElementById("definiteModeBtn");
+  var defColorBtn = document.getElementById("defColorBtn");
   var undoBtn = document.getElementById("undoBtn");
   var restoreBtn = document.getElementById("restoreBtn");
   var multiSelectBtn = document.getElementById("multiSelectBtn");
@@ -683,7 +686,8 @@ window.onerror = function (msg, url, line) {
     var visibleFills = [];
     for (var i = 0; i < ordered.length; i++) {
       var d = ordered[i];
-      var matchesDigit = Boolean(cellData.marks[d]) || cellData.definite === d;
+      var matchesDefinite = definiteColorEnabled && cellData.definite === d;
+      var matchesDigit = Boolean(cellData.marks[d]) || matchesDefinite;
       if (matchesDigit && DIGIT_THEME[d]) {
         visibleFills.push(DIGIT_THEME[d].fill);
       }
@@ -991,6 +995,13 @@ window.onerror = function (msg, url, line) {
   function bindControls() {
     definiteModeBtn.addEventListener("click", function () {
       definiteMode = !definiteMode;
+      renderAll();
+    });
+
+    defColorBtn.addEventListener("click", function () {
+      definiteColorEnabled = !definiteColorEnabled;
+      defColorBtn.className = "action-btn" + (definiteColorEnabled ? " active-toggle" : "");
+      defColorBtn.textContent = definiteColorEnabled ? "Def. kleur: aan" : "Def. kleur: uit";
       renderAll();
     });
 
