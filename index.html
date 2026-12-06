@@ -67,33 +67,27 @@ body {
 }
 
 .layer-btn {
-  padding: 8px 0;
+  padding: 9px 0;
   font-size: 13px;
   font-weight: bold;
   border: 2px solid #cbd5e1;
   border-radius: 8px;
   background: #ffffff;
-  color: #334155;
+  color: #0f172a;
   cursor: pointer;
   position: relative;
 }
 
-.layer-btn.has-data::after {
-  content: "";
-  position: absolute;
-  bottom: 2px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: currentColor;
+.layer-btn.selected {
+  outline: 3px solid #0f172a;
+  outline-offset: -1px;
+  transform: scale(1.04);
 }
 
-.layer-btn.active {
-  background: #0f172a !important;
-  border-color: #0f172a !important;
-  color: #ffffff !important;
+.layer-btn.active-all {
+  background: #0f172a;
+  border-color: #0f172a;
+  color: #ffffff;
 }
 
 .mode-row {
@@ -156,47 +150,6 @@ body {
   border-color: #1e293b;
   color: #ffffff;
 }
-
-.palette-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.color-picker {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-
-.tool-btn {
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  border: 2.5px solid transparent;
-  cursor: pointer;
-  padding: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: bold;
-  font-size: 16px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.12);
-  background: #ffffff;
-  color: #1e293b;
-}
-
-.tool-btn.active {
-  border-color: #0f172a;
-  transform: scale(1.08);
-}
-
-.btn-blue { background: #3b82f6; }
-.btn-green { background: #22c55e; }
-.btn-red { background: #ef4444; }
-.btn-amber { background: #f59e0b; }
-.btn-blocked { background: #94a3b8; color: #ffffff; font-size: 12px; }
-.btn-elim { background: #ffffff; border: 1.5px solid #cbd5e1; color: #dc2626; }
 
 .digit-pad {
   display: none;
@@ -272,19 +225,6 @@ body {
 .cell.thick-right { border-right: 3px solid #0f172a; }
 .cell.thick-bottom { border-bottom: 3px solid #0f172a; }
 
-.cell[data-colors="blue"] { background: #93c5fd; }
-.cell[data-colors="green"] { background: #86efac; }
-.cell[data-colors="red"] { background: #fca5a5; }
-.cell[data-colors="amber"] { background: #fcd34d; }
-.cell[data-blocked="true"] { background: #cbd5e1; }
-
-.cell[data-colors="blue,green"] { background: linear-gradient(135deg, #93c5fd 50%, #86efac 50%); }
-.cell[data-colors="blue,red"] { background: linear-gradient(135deg, #93c5fd 50%, #fca5a5 50%); }
-.cell[data-colors="blue,amber"] { background: linear-gradient(135deg, #93c5fd 50%, #fcd34d 50%); }
-.cell[data-colors="green,red"] { background: linear-gradient(135deg, #86efac 50%, #fca5a5 50%); }
-.cell[data-colors="green,amber"] { background: linear-gradient(135deg, #86efac 50%, #fcd34d 50%); }
-.cell[data-colors="red,amber"] { background: linear-gradient(135deg, #fca5a5 50%, #fcd34d 50%); }
-
 .definite-num {
   font-size: 23px;
   font-weight: 800;
@@ -299,28 +239,6 @@ body {
   text-decoration: underline;
   text-decoration-thickness: 2px;
   text-underline-offset: 2px;
-}
-
-.cell[data-elim="true"]::before {
-  content: "X";
-  position: absolute;
-  font-size: 20px;
-  font-weight: bold;
-  color: #b91c1c;
-  pointer-events: none;
-  z-index: 2;
-}
-
-.layer-dots {
-  position: absolute;
-  bottom: 1px;
-  left: 2px;
-  right: 2px;
-  font-size: 8px;
-  font-weight: bold;
-  line-height: 1;
-  color: #0f172a;
-  pointer-events: none;
 }
 
 .notes-grid {
@@ -344,7 +262,7 @@ body {
 }
 
 .note-num.struck {
-  opacity: 0.55;
+  opacity: 0.6;
   text-decoration: line-through;
   text-decoration-thickness: 2px;
 }
@@ -390,27 +308,15 @@ body {
 
   <div class="mode-row">
     <div class="pill-group">
-      <button type="button" id="modeColorBtn" class="pill-btn active">Kleuren</button>
+      <button type="button" id="modeColorBtn" class="pill-btn active">Kleurvlakken</button>
       <button type="button" id="modeNoteBtn" class="pill-btn">Potlood</button>
       <button type="button" id="modeDefiniteBtn" class="pill-btn">Definitief</button>
     </div>
 
     <div class="action-row">
-      <button type="button" id="digitColorBtn" class="action-btn active-toggle">Cijferkleur: aan</button>
+      <button type="button" id="multiSelectBtn" class="action-btn">Meerdere: uit</button>
       <button type="button" id="autoStrikeBtn" class="action-btn active-toggle">Auto-kruis: aan</button>
-      <button type="button" id="dualModeBtn" class="action-btn">2-kleur: uit</button>
       <button type="button" id="undoBtn" class="action-btn" disabled>Undo</button>
-    </div>
-  </div>
-
-  <div class="palette-row" id="colorPaletteRow">
-    <div class="color-picker">
-      <button type="button" class="tool-btn btn-blue active" data-tool="blue" aria-label="Blauw"></button>
-      <button type="button" class="tool-btn btn-green" data-tool="green" aria-label="Groen"></button>
-      <button type="button" class="tool-btn btn-red" data-tool="red" aria-label="Rood"></button>
-      <button type="button" class="tool-btn btn-amber" data-tool="amber" aria-label="Geel"></button>
-      <button type="button" class="tool-btn btn-elim" data-tool="elim" aria-label="Eliminatie">X</button>
-      <button type="button" class="tool-btn btn-blocked" data-tool="blocked" aria-label="Bezet vakje">B</button>
     </div>
   </div>
 
@@ -425,7 +331,7 @@ body {
   <button type="button" id="hintBtn" class="btn-bottom btn-hint">Hint: Techniek</button>
   <button type="button" id="saveBtn" class="btn-bottom btn-save">Punt opslaan</button>
   <button type="button" id="restoreBtn" class="btn-bottom btn-restore" disabled>Herstel punt</button>
-  <button type="button" id="clearLayerBtn" class="btn-bottom btn-clear-layer">Laag wissen</button>
+  <button type="button" id="clearLayerBtn" class="btn-bottom btn-clear-layer">Kleur wissen</button>
   <button type="button" id="clearAllBtn" class="btn-bottom btn-clear-all">Alles wissen</button>
 </div>
 
@@ -439,47 +345,45 @@ window.onerror = function (msg, url, line) {
 };
 
 (function () {
-  var STORAGE_KEY = "sudoku_15star_scratchpad_v8";
-  var COLOR_ORDER = ["blue", "green", "red", "amber"];
+  var STORAGE_KEY = "sudoku_15star_scratchpad_v9";
 
-  var DIGIT_COLORS = {
-    "1": "#dc2626",
-    "2": "#2563eb",
-    "3": "#16a34a",
-    "4": "#d97706",
-    "5": "#9333ea",
-    "6": "#0891b2",
-    "7": "#db2777",
-    "8": "#4f46e5",
-    "9": "#4d7c0f"
+  // Elk cijfer 1 t/m 9 heeft een eigen kleur voor het vlak en voor de tekst
+  var DIGIT_THEME = {
+    "1": { fill: "#fca5a5", text: "#b91c1c" }, // Rood
+    "2": { fill: "#93c5fd", text: "#1d4ed8" }, // Blauw
+    "3": { fill: "#86efac", text: "#15803d" }, // Groen
+    "4": { fill: "#fcd34d", text: "#b45309" }, // Geel/Amber
+    "5": { fill: "#d8b4fe", text: "#7e22ce" }, // Paars
+    "6": { fill: "#67e8f9", text: "#0e7490" }, // Cyaan
+    "7": { fill: "#f9a8d4", text: "#be185d" }, // Roze
+    "8": { fill: "#a5b4fc", text: "#4338ca" }, // Indigo
+    "9": { fill: "#bef264", text: "#4d7c0f" }  // Limoen/Olijf
   };
 
   function createEmptyState() {
     var arr = [];
     for (var i = 0; i < 81; i++) {
       arr.push({
-        blocked: false,
         definite: null,
         given: false,
-        notes: {},
-        layers: {}
+        notes: {},     // { "1": "on" | "struck", ... }
+        marks: {}      // { "1": true, ... } welke cijferkleurvlakjes in dit vakje staan
       });
     }
     return arr;
   }
 
   var state = createEmptyState();
-  var startState = null; // Vergrendelde beginversie
+  var startState = null;
   var startLocked = false;
   var history = [];
   var snapshot = null;
 
-  var activeLayer = "1";
-  var inputMode = "color";
-  var currentTool = "blue";
-  var dualMode = false;
+  var selectedDigits = ["1"]; // Eén cijfer (Swordfish/Jellyfish) of meerdere cijfers
+  var showAllNotes = false;  // True wanneer op 'Alles' is geklikt
+  var multiSelect = false;
+  var inputMode = "color";   // "color", "note", "definite"
   var autoStrike = true;
-  var useDigitColors = true;
   var activeDigit = "1";
   var noteStrikeMode = false;
 
@@ -489,9 +393,8 @@ window.onerror = function (msg, url, line) {
   var statusBannerEl = document.getElementById("statusBanner");
   var undoBtn = document.getElementById("undoBtn");
   var restoreBtn = document.getElementById("restoreBtn");
-  var dualModeBtn = document.getElementById("dualModeBtn");
+  var multiSelectBtn = document.getElementById("multiSelectBtn");
   var autoStrikeBtn = document.getElementById("autoStrikeBtn");
-  var digitColorBtn = document.getElementById("digitColorBtn");
   var lockStartBtn = document.getElementById("lockStartBtn");
   var resetStartBtn = document.getElementById("resetStartBtn");
 
@@ -506,11 +409,10 @@ window.onerror = function (msg, url, line) {
     for (var i = 0; i < 81; i++) {
       var c = rawArr[i] || {};
       next.push({
-        blocked: Boolean(c.blocked),
         definite: c.definite ? String(c.definite) : null,
         given: Boolean(c.given),
         notes: c.notes && typeof c.notes === "object" ? JSON.parse(JSON.stringify(c.notes)) : {},
-        layers: c.layers && typeof c.layers === "object" ? JSON.parse(JSON.stringify(c.layers)) : {}
+        marks: c.marks && typeof c.marks === "object" ? JSON.parse(JSON.stringify(c.marks)) : {}
       });
     }
     return next;
@@ -554,7 +456,6 @@ window.onerror = function (msg, url, line) {
 
   function toggleLockStart() {
     if (!startLocked) {
-      // Markeer huidige definitieve cijfers als vaste startcijfers en sla beginstand op
       var hasAny = false;
       for (var i = 0; i < 81; i++) {
         state[i].given = Boolean(state[i].definite);
@@ -574,7 +475,7 @@ window.onerror = function (msg, url, line) {
       startLocked = false;
       saveToStorage();
       updateStartUI();
-      showStatus("Start ontgrendeld. Je kunt nu startcijfers aanpassen of Alles wissen voor een nieuwe puzzel.");
+      showStatus("Start ontgrendeld.");
     }
   }
 
@@ -619,25 +520,53 @@ window.onerror = function (msg, url, line) {
     renderAll();
   }
 
+  function selectTopDigit(dStr) {
+    showAllNotes = false;
+    activeDigit = dStr;
+
+    if (!multiSelect) {
+      selectedDigits = [dStr];
+    } else {
+      var idx = selectedDigits.indexOf(dStr);
+      if (idx !== -1) {
+        if (selectedDigits.length > 1) {
+          selectedDigits.splice(idx, 1);
+          activeDigit = selectedDigits[selectedDigits.length - 1];
+        }
+      } else {
+        selectedDigits.push(dStr);
+      }
+    }
+    updateDigitPadUI();
+    renderAll();
+  }
+
   function buildLayerBar() {
     layerBarEl.innerHTML = "";
-    var layers = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "all"];
-    for (var i = 0; i < layers.length; i++) {
-      (function (l) {
+    for (var d = 1; d <= 9; d++) {
+      (function (dStr) {
         var btn = document.createElement("button");
         btn.type = "button";
-        btn.className = "layer-btn" + (activeLayer === l ? " active" : "");
-        btn.setAttribute("data-layer", l);
-        btn.textContent = l === "all" ? "Alles" : l;
+        btn.className = "layer-btn";
+        btn.setAttribute("data-digit", dStr);
+        btn.textContent = dStr;
         btn.addEventListener("click", function () {
-          activeLayer = l;
-          if (l !== "all") activeDigit = l;
-          updateDigitPadUI();
-          renderAll();
+          selectTopDigit(dStr);
         });
         layerBarEl.appendChild(btn);
-      })(layers[i]);
+      })(String(d));
     }
+
+    var allBtn = document.createElement("button");
+    allBtn.type = "button";
+    allBtn.className = "layer-btn";
+    allBtn.setAttribute("data-digit", "all");
+    allBtn.textContent = "Alles";
+    allBtn.addEventListener("click", function () {
+      showAllNotes = !showAllNotes;
+      renderAll();
+    });
+    layerBarEl.appendChild(allBtn);
   }
 
   function buildDigitPad() {
@@ -651,7 +580,11 @@ window.onerror = function (msg, url, line) {
         btn.textContent = digitStr;
         btn.addEventListener("click", function () {
           activeDigit = digitStr;
+          if (!multiSelect) {
+            selectedDigits = [digitStr];
+          }
           updateDigitPadUI();
+          renderAll();
         });
         digitPadEl.appendChild(btn);
       })(String(d));
@@ -676,9 +609,9 @@ window.onerror = function (msg, url, line) {
       var dStr = b.getAttribute("data-digit");
       var isAct = dStr === activeDigit;
       b.className = "digit-btn" + (isAct ? " active" : "") + (inputMode === "definite" ? " definite-mode" : "");
-      if (useDigitColors && !isAct && DIGIT_COLORS[dStr]) {
-        b.style.color = DIGIT_COLORS[dStr];
-        b.style.borderColor = DIGIT_COLORS[dStr];
+      if (!isAct && DIGIT_THEME[dStr]) {
+        b.style.color = DIGIT_THEME[dStr].text;
+        b.style.borderColor = DIGIT_THEME[dStr].text;
       } else {
         b.style.color = "";
         b.style.borderColor = "";
@@ -696,10 +629,7 @@ window.onerror = function (msg, url, line) {
     document.getElementById("modeNoteBtn").className = "pill-btn" + (mode === "note" ? " active" : "");
     document.getElementById("modeDefiniteBtn").className = "pill-btn" + (mode === "definite" ? " active" : "");
 
-    document.getElementById("colorPaletteRow").style.display = mode === "color" ? "flex" : "none";
     digitPadEl.className = "digit-pad" + (mode === "note" || mode === "definite" ? " visible" : "");
-    dualModeBtn.style.visibility = mode === "color" ? "visible" : "hidden";
-
     updateDigitPadUI();
   }
 
@@ -717,7 +647,7 @@ window.onerror = function (msg, url, line) {
       var sameCol = c === col;
       var sameBox = r >= boxRow && r < boxRow + 3 && c >= boxCol && c < boxCol + 3;
 
-      if ((sameRow || sameCol || sameBox) && !state[i].blocked && !state[i].definite) {
+      if ((sameRow || sameCol || sameBox) && !state[i].definite) {
         if (state[i].notes[digit]) {
           state[i].notes[digit] = "struck";
         }
@@ -729,9 +659,8 @@ window.onerror = function (msg, url, line) {
     var cellData = state[idx];
 
     if (inputMode === "definite") {
-      if (cellData.blocked) return;
       if (startLocked && cellData.given) {
-        showStatus("Dit is een vastgezet startcijfer. Gebruik 'Start vergrendeld (ontgrendel)' om het te wijzigen.");
+        showStatus("Dit is een vastgezet startcijfer. Ontgrendel de start om dit te wijzigen.");
         return;
       }
       pushHistory();
@@ -745,7 +674,7 @@ window.onerror = function (msg, url, line) {
         }
       }
     } else if (inputMode === "note") {
-      if (cellData.blocked || (startLocked && cellData.given)) return;
+      if (startLocked && cellData.given) return;
       pushHistory();
       var curNote = cellData.notes[activeDigit];
       if (!noteStrikeMode) {
@@ -756,45 +685,12 @@ window.onerror = function (msg, url, line) {
         else cellData.notes[activeDigit] = "struck";
       }
     } else {
-      if (currentTool === "blocked") {
-        if (startLocked && cellData.given) return;
-        pushHistory();
-        cellData.blocked = !cellData.blocked;
+      // Kleurvlakken invullen op basis van actieve cijferkleur
+      pushHistory();
+      if (cellData.marks[activeDigit]) {
+        delete cellData.marks[activeDigit];
       } else {
-        if (cellData.blocked) return;
-        pushHistory();
-        if (!cellData.layers[activeLayer]) {
-          cellData.layers[activeLayer] = { colors: [], elim: false };
-        }
-        var layerObj = cellData.layers[activeLayer];
-
-        if (currentTool === "elim") {
-          layerObj.elim = !layerObj.elim;
-        } else {
-          var cols = layerObj.colors ? layerObj.colors.slice() : [];
-          if (!dualMode) {
-            if (cols.length === 1 && cols[0] === currentTool) {
-              cols = [];
-            } else {
-              cols = [currentTool];
-            }
-          } else {
-            var idxCol = cols.indexOf(currentTool);
-            if (idxCol !== -1) {
-              cols.splice(idxCol, 1);
-            } else {
-              if (cols.length >= 2) cols.shift();
-              cols.push(currentTool);
-            }
-          }
-          var ordered = [];
-          for (var o = 0; o < COLOR_ORDER.length; o++) {
-            if (cols.indexOf(COLOR_ORDER[o]) !== -1) {
-              ordered.push(COLOR_ORDER[o]);
-            }
-          }
-          layerObj.colors = ordered;
-        }
+        cellData.marks[activeDigit] = true;
       }
     }
 
@@ -824,29 +720,42 @@ window.onerror = function (msg, url, line) {
     }
   }
 
-  function layerHasData(cellData, layerKey) {
-    var ld = cellData.layers[layerKey];
-    return Boolean(ld && ((ld.colors && ld.colors.length > 0) || ld.elim));
+  function getCellFillBackground(cellData) {
+    var visibleFills = [];
+    for (var i = 0; i < selectedDigits.length; i++) {
+      var d = selectedDigits[i];
+      if (cellData.marks[d] && DIGIT_THEME[d]) {
+        visibleFills.push(DIGIT_THEME[d].fill);
+      }
+    }
+    if (visibleFills.length === 0) return "#ffffff";
+    if (visibleFills.length === 1) return visibleFills[0];
+    if (visibleFills.length === 2) {
+      return "linear-gradient(135deg, " + visibleFills[0] + " 50%, " + visibleFills[1] + " 50%)";
+    }
+    var step = 100 / visibleFills.length;
+    var parts = [];
+    for (var j = 0; j < visibleFills.length; j++) {
+      var a = (j * step).toFixed(1) + "%";
+      var b = ((j + 1) * step).toFixed(1) + "%";
+      parts.push(visibleFills[j] + " " + a + ", " + visibleFills[j] + " " + b);
+    }
+    return "linear-gradient(135deg, " + parts.join(", ") + ")";
   }
 
   function renderAll() {
-    var lBtns = document.querySelectorAll(".layer-btn");
-    for (var b = 0; b < lBtns.length; b++) {
-      var l = lBtns[b].getAttribute("data-layer");
-      var hasD = false;
-      for (var cIdx = 0; cIdx < 81; cIdx++) {
-        if (layerHasData(state[cIdx], l)) {
-          hasD = true;
-          break;
-        }
-      }
-      lBtns[b].className = "layer-btn" + (l === activeLayer ? " active" : "") + (hasD ? " has-data" : "");
-      if (useDigitColors && l !== "all" && l !== activeLayer && DIGIT_COLORS[l]) {
-        lBtns[b].style.color = DIGIT_COLORS[l];
-        lBtns[b].style.borderColor = DIGIT_COLORS[l];
+    var topBtns = document.querySelectorAll(".layer-btn");
+    for (var b = 0; b < topBtns.length; b++) {
+      var attr = topBtns[b].getAttribute("data-digit");
+      if (attr === "all") {
+        topBtns[b].className = "layer-btn" + (showAllNotes ? " active-all" : "");
       } else {
-        lBtns[b].style.color = "";
-        lBtns[b].style.borderColor = "";
+        var isSel = !showAllNotes && selectedDigits.indexOf(attr) !== -1;
+        var theme = DIGIT_THEME[attr];
+        topBtns[b].className = "layer-btn" + (isSel ? " selected" : "");
+        topBtns[b].style.background = theme ? theme.fill : "#ffffff";
+        topBtns[b].style.borderColor = theme ? theme.text : "#cbd5e1";
+        topBtns[b].style.color = theme ? theme.text : "#0f172a";
       }
     }
 
@@ -855,74 +764,42 @@ window.onerror = function (msg, url, line) {
       var cellEl = cells[i];
       var cellData = state[i];
       cellEl.innerHTML = "";
-      cellEl.removeAttribute("data-colors");
-      cellEl.removeAttribute("data-elim");
-      cellEl.removeAttribute("data-blocked");
-
-      if (cellData.blocked) {
-        cellEl.setAttribute("data-blocked", "true");
-        continue;
-      }
-
-      var layerObj = cellData.layers[activeLayer];
-      if (layerObj) {
-        if (layerObj.colors && layerObj.colors.length > 0) {
-          cellEl.setAttribute("data-colors", layerObj.colors.join(","));
-        }
-        if (layerObj.elim) {
-          cellEl.setAttribute("data-elim", "true");
-        }
-      }
-
-      if (activeLayer === "all") {
-        var markedDigits = [];
-        for (var d = 1; d <= 9; d++) {
-          if (layerHasData(cellData, String(d))) {
-            markedDigits.push(d);
-          }
-        }
-        if (markedDigits.length > 0) {
-          var badge = document.createElement("span");
-          badge.className = "layer-dots";
-          badge.textContent = markedDigits.join(" ");
-          cellEl.appendChild(badge);
-        }
-      }
+      cellEl.style.background = getCellFillBackground(cellData);
 
       if (cellData.definite) {
         var defEl = document.createElement("span");
         defEl.className = "definite-num" + (cellData.given ? " given-clue" : "");
         defEl.textContent = cellData.definite;
-        if (useDigitColors && DIGIT_COLORS[cellData.definite]) {
-          defEl.style.color = DIGIT_COLORS[cellData.definite];
+        if (DIGIT_THEME[cellData.definite]) {
+          defEl.style.color = DIGIT_THEME[cellData.definite].text;
         }
         cellEl.appendChild(defEl);
         continue;
       }
 
-      var hasNotes = false;
-      for (var k in cellData.notes) {
-        if (Object.prototype.hasOwnProperty.call(cellData.notes, k)) {
-          hasNotes = true;
-          break;
-        }
-      }
-      if (hasNotes) {
-        var notesGrid = document.createElement("div");
-        notesGrid.className = "notes-grid";
-        for (var n = 1; n <= 9; n++) {
-          var nStr = String(n);
-          var span = document.createElement("span");
-          var status = cellData.notes[nStr];
+      // Toon potloodstreepjes: als 'Alles' actief is alle potloodcijfers, anders alleen geselecteerde cijfers
+      var notesGrid = document.createElement("div");
+      notesGrid.className = "notes-grid";
+      var anyShown = false;
+
+      for (var n = 1; n <= 9; n++) {
+        var nStr = String(n);
+        var span = document.createElement("span");
+        var status = cellData.notes[nStr];
+        var allowed = showAllNotes || selectedDigits.indexOf(nStr) !== -1;
+
+        if (status && allowed) {
+          anyShown = true;
           span.className = "note-num" + (status === "struck" ? " struck" : "");
-          if (status) {
-            span.textContent = nStr;
-            if (useDigitColors && DIGIT_COLORS[nStr]) {
-              span.style.color = DIGIT_COLORS[nStr];
-            }
+          span.textContent = nStr;
+          if (DIGIT_THEME[nStr]) {
+            span.style.color = DIGIT_THEME[nStr].text;
           }
-          notesGrid.appendChild(span);
         }
+        notesGrid.appendChild(span);
+      }
+
+      if (anyShown) {
         cellEl.appendChild(notesGrid);
       }
     }
@@ -940,7 +817,7 @@ window.onerror = function (msg, url, line) {
   function getCandidates() {
     var cands = [];
     for (var i = 0; i < 81; i++) {
-      if (state[i].definite || state[i].blocked) {
+      if (state[i].definite) {
         cands.push([]);
         continue;
       }
@@ -1004,80 +881,6 @@ window.onerror = function (msg, url, line) {
           if (cands[houses[h][k]].indexOf(d) !== -1) pos.push(houses[h][k]);
         }
         if (pos.length === 1) return "Hidden Single";
-      }
-    }
-
-    for (var h2 = 0; h2 < houses.length; h2++) {
-      for (var a = 0; a < houses[h2].length; a++) {
-        var ca = cands[houses[h2][a]];
-        if (ca.length === 2) {
-          for (var b = a + 1; b < houses[h2].length; b++) {
-            var cb = cands[houses[h2][b]];
-            if (cb.length === 2 && ca[0] === cb[0] && ca[1] === cb[1]) {
-              for (var m = 0; m < houses[h2].length; m++) {
-                var idxM = houses[h2][m];
-                if (idxM !== houses[h2][a] && idxM !== houses[h2][b]) {
-                  if (cands[idxM].indexOf(ca[0]) !== -1 || cands[idxM].indexOf(ca[1]) !== -1) {
-                    return "Naked Pair";
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-      for (var d1 = 1; d1 <= 9; d1++) {
-        var p1 = [];
-        for (var x = 0; x < houses[h2].length; x++) {
-          if (cands[houses[h2][x]].indexOf(d1) !== -1) p1.push(houses[h2][x]);
-        }
-        if (p1.length === 2) {
-          for (var d2 = d1 + 1; d2 <= 9; d2++) {
-            var p2 = [];
-            for (var y = 0; y < houses[h2].length; y++) {
-              if (cands[houses[h2][y]].indexOf(d2) !== -1) p2.push(houses[h2][y]);
-            }
-            if (p2.length === 2 && p1[0] === p2[0] && p1[1] === p2[1]) {
-              if (cands[p1[0]].length > 2 || cands[p1[1]].length > 2) {
-                return "Hidden Pair";
-              }
-            }
-          }
-        }
-      }
-    }
-
-    for (var bIdx = 18; bIdx < 27; bIdx++) {
-      var boxCells = houses[bIdx];
-      for (var bd = 1; bd <= 9; bd++) {
-        var bPos = [];
-        for (var z = 0; z < boxCells.length; z++) {
-          if (cands[boxCells[z]].indexOf(bd) !== -1) bPos.push(boxCells[z]);
-        }
-        if (bPos.length >= 2) {
-          var sameR = true, sameC = true;
-          var r0 = Math.floor(bPos[0] / 9), c0 = bPos[0] % 9;
-          for (var q = 1; q < bPos.length; q++) {
-            if (Math.floor(bPos[q] / 9) !== r0) sameR = false;
-            if (bPos[q] % 9 !== c0) sameC = false;
-          }
-          if (sameR) {
-            for (var colScan = 0; colScan < 9; colScan++) {
-              var candIdx = r0 * 9 + colScan;
-              if (bPos.indexOf(candIdx) === -1 && cands[candIdx].indexOf(bd) !== -1) {
-                return "Pointing Pair / Triple";
-              }
-            }
-          }
-          if (sameC) {
-            for (var rowScan = 0; rowScan < 9; rowScan++) {
-              var candIdx2 = rowScan * 9 + c0;
-              if (bPos.indexOf(candIdx2) === -1 && cands[candIdx2].indexOf(bd) !== -1) {
-                return "Pointing Pair / Triple";
-              }
-            }
-          }
-        }
       }
     }
 
@@ -1228,11 +1031,13 @@ window.onerror = function (msg, url, line) {
     document.getElementById("modeNoteBtn").addEventListener("click", function () { setInputMode("note"); });
     document.getElementById("modeDefiniteBtn").addEventListener("click", function () { setInputMode("definite"); });
 
-    digitColorBtn.addEventListener("click", function () {
-      useDigitColors = !useDigitColors;
-      digitColorBtn.className = "action-btn" + (useDigitColors ? " active-toggle" : "");
-      digitColorBtn.textContent = useDigitColors ? "Cijferkleur: aan" : "Cijferkleur: uit";
-      updateDigitPadUI();
+    multiSelectBtn.addEventListener("click", function () {
+      multiSelect = !multiSelect;
+      if (!multiSelect && selectedDigits.length > 0) {
+        selectedDigits = [activeDigit];
+      }
+      multiSelectBtn.className = "action-btn" + (multiSelect ? " active-toggle" : "");
+      multiSelectBtn.textContent = multiSelect ? "Meerdere: aan" : "Meerdere: uit";
       renderAll();
     });
 
@@ -1242,27 +1047,7 @@ window.onerror = function (msg, url, line) {
       autoStrikeBtn.textContent = autoStrike ? "Auto-kruis: aan" : "Auto-kruis: uit";
     });
 
-    dualModeBtn.addEventListener("click", function () {
-      dualMode = !dualMode;
-      dualModeBtn.className = "action-btn" + (dualMode ? " active-toggle" : "");
-      dualModeBtn.textContent = dualMode ? "2-kleur: aan" : "2-kleur: uit";
-    });
-
     undoBtn.addEventListener("click", undo);
-
-    var toolBtns = document.querySelectorAll(".tool-btn[data-tool]");
-    for (var t = 0; t < toolBtns.length; t++) {
-      (function (btn) {
-        btn.addEventListener("click", function () {
-          currentTool = btn.getAttribute("data-tool");
-          for (var j = 0; j < toolBtns.length; j++) {
-            var baseCls = toolBtns[j].className.replace(/\s*active\b/g, "");
-            toolBtns[j].className = baseCls + (toolBtns[j] === btn ? " active" : "");
-          }
-        });
-      })(toolBtns[t]);
-    }
-
     lockStartBtn.addEventListener("click", toggleLockStart);
     resetStartBtn.addEventListener("click", resetToStart);
 
@@ -1277,7 +1062,9 @@ window.onerror = function (msg, url, line) {
     document.getElementById("clearLayerBtn").addEventListener("click", function () {
       pushHistory();
       for (var i = 0; i < 81; i++) {
-        delete state[i].layers[activeLayer];
+        for (var s = 0; s < selectedDigits.length; s++) {
+          delete state[i].marks[selectedDigits[s]];
+        }
       }
       saveToStorage();
       renderAll();
