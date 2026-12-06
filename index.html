@@ -314,7 +314,7 @@ window.onerror = function (msg, url, line) {
 };
 
 (function () {
-  var STORAGE_KEY = "sudoku_15star_scratchpad_v18";
+  var STORAGE_KEY = "sudoku_15star_scratchpad_v19";
 
   var DIGIT_THEME = {
     "1": { fill: "#fca5a5", hard: "#ef4444", text: "#991b1b" },
@@ -696,7 +696,8 @@ window.onerror = function (msg, url, line) {
     var visibleFills = [];
     for (var i = 0; i < ordered.length; i++) {
       var d = ordered[i];
-      if (cellData.marks[d] && DIGIT_THEME[d]) {
+      var matchesDigit = Boolean(cellData.marks[d]) || cellData.definite === d;
+      if (matchesDigit && DIGIT_THEME[d]) {
         visibleFills.push(DIGIT_THEME[d].fill);
       }
     }
@@ -775,11 +776,7 @@ window.onerror = function (msg, url, line) {
         var defEl = document.createElement("span");
         defEl.className = "definite-num";
         defEl.textContent = cellData.definite;
-        if (cellData.given) {
-          defEl.style.color = "#0f172a";
-        } else if (DIGIT_THEME[cellData.definite]) {
-          defEl.style.color = DIGIT_THEME[cellData.definite].text;
-        }
+        defEl.style.color = "#0f172a";
         cellEl.appendChild(defEl);
       }
     }
