@@ -44,11 +44,77 @@ body {
   color: #0c4a6e;
   border: 1.5px solid #38bdf8;
   border-radius: 10px;
-  padding: 9px 12px;
+  padding: 10px 12px;
   font-size: 13px;
-  font-weight: bold;
   margin-bottom: 10px;
-  text-align: center;
+  text-align: left;
+  cursor: pointer;
+}
+
+.hint-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.hint-title {
+  font-weight: bold;
+  font-size: 13px;
+  color: #0c4a6e;
+}
+
+.hint-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hint-sub-btn {
+  padding: 4px 8px;
+  font-size: 11px;
+  font-weight: bold;
+  border-radius: 6px;
+  border: 1px solid #0284c7;
+  background: #ffffff;
+  color: #0369a1;
+  cursor: pointer;
+}
+
+.hint-sub-btn.primary {
+  background: #0284c7;
+  color: #ffffff;
+}
+
+.hint-detail {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #bae6fd;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #0f172a;
+  display: none;
+}
+
+.hint-detail.open {
+  display: block;
+}
+
+.hint-specific {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: #f0f9ff;
+  border: 1px solid #7dd3fc;
+  font-size: 12px;
+  font-weight: bold;
+  color: #0c4a6e;
+  display: none;
+}
+
+.hint-specific.open {
+  display: block;
 }
 
 .toolbar {
@@ -478,7 +544,7 @@ window.onerror = function (msg, url, line) {
 };
 
 (function () {
-  var STORAGE_KEY = "sudoku_15star_scratchpad_v33";
+  var STORAGE_KEY = "sudoku_15star_scratchpad_v34";
 
   var DIGIT_THEME = {
     "1": { fill: "#fca5a5", hard: "#ef4444", text: "#991b1b" },
@@ -490,6 +556,16 @@ window.onerror = function (msg, url, line) {
     "7": { fill: "#f9a8d4", hard: "#ec4899", text: "#9d174d" },
     "8": { fill: "#a5b4fc", hard: "#6366f1", text: "#3730a3" },
     "9": { fill: "#bef264", hard: "#84cc16", text: "#3f6212" }
+  };
+
+  var TECHNIQUE_EXPLANATIONS = {
+    "Naked Single": "Een vakje heeft nog maar één mogelijke kandidaat over nadat alle cijfers in dezelfde rij, kolom en 3×3-blok zijn weggestreept. Dat cijfer moet daar dus komen.",
+    "Hidden Single": "Binnen een rij, kolom of 3×3-blok kan een bepaald cijfer nog maar op één enkel vakje voorkomen, ook al staan er in dat vakje nog andere potloodcijfers.",
+    "X-Wing": "Een cijfer komt in twee rijen telkens alleen op dezelfde twee kolommen voor (of omgekeerd). Daardoor moet het cijfer op twee van die vier hoekpunten staan en kan het elders in die twee kolommen (of rijen) worden weggestreept.",
+    "XY-Wing": "Een scharniervakje met twee kandidaten (X, Y) ziet twee vleugelvakjes met (X, Z) en (Y, Z). Welke waarde het scharnier ook krijgt, één van de vleugels krijgt Z. Elk vakje dat beide vleugels ziet, kan Z dus niet bevatten.",
+    "Swordfish": "De uitbreiding van X-Wing naar drie rijen en drie kolommen: een cijfer komt in drie rijen steeds binnen dezelfde drie kolommen voor. Alle overige kandidaten van dat cijfer in die drie kolommen kunnen vervallen.",
+    "Jellyfish": "De uitbreiding naar vier rijen en vier kolommen: een cijfer komt in vier rijen steeds binnen dezelfde vier kolommen voor, waardoor dat cijfer elders in die vier kolommen kan worden weggestreept.",
+    "Geavanceerde keten / bifurcatie": "Er zijn geen directe patroon-eliminaties meer gevonden met de standaardregels. Zoek naar een Alternating Inference Chain (AIC), XY-Chain of test een aanname via Meerdere: aan."
   };
 
   function createEmptyState() {
@@ -512,6 +588,9 @@ window.onerror = function (msg, url, line) {
   var startLocked = false;
   var history = [];
   var snapshot = null;
+  var currentHintData = null;
+  var hintDetailOpen = false;
+  var hintSpecificOpen = false;
 
   var selectedDigits = ["1"];
   var showAllNotes = false;
@@ -543,13 +622,86 @@ window.onerror = function (msg, url, line) {
     });
   }
 
-  function showStatus(text) {
+  function cellLabel(idx) {
+    var r = Math.floor(idx / 9) + 1;
+    var c = (idx % 9) + 1;
+    return "R" + r + "K" + c;
+  }
+
+  function houseLabel(hIdx) {
+    if (hIdx < 9) return "rij " + (hIdx + 1);
+    if (hIdx < 18) return "kolom " + (hIdx - 9 + 1);
+    var b = hIdx - 18;
+    return "blok " + (Math.floor(b / 3) + 1) + "," + ((b % 3) + 1);
+  }
+
+  function renderHintBanner() {
+    if (!currentHintData) {
+      statusBannerEl.style.display = "none";
+      statusBannerEl.innerHTML = "";
+      return;
+    }
+
+    var baseKey = currentHintData.key;
+    var explanation = TECHNIQUE_EXPLANATIONS[baseKey] || TECHNIQUE_EXPLANATIONS["Geavanceerde keten / bifurcatie"];
+
     statusBannerEl.style.display = "block";
-    statusBannerEl.textContent = text;
+    statusBannerEl.innerHTML =
+      '<div class="hint-top">' +
+        '<span class="hint-title">Richting: ' + currentHintData.title + '</span>' +
+        '<div class="hint-actions">' +
+          '<button type="button" id="toggleExplainBtn" class="hint-sub-btn">' + (hintDetailOpen ? "Verberg uitleg" : "Uitleg") + '</button>' +
+          '<button type="button" id="specificHintBtn" class="hint-sub-btn primary">' + (hintSpecificOpen ? "Verberg specifiek" : "Specifiekere hint") + '</button>' +
+        '</div>' +
+      '</div>' +
+      '<div id="hintDetailBox" class="hint-detail' + (hintDetailOpen ? " open" : "") + '">' + explanation + '</div>' +
+      '<div id="hintSpecificBox" class="hint-specific' + (hintSpecificOpen ? " open" : "") + '">' + currentHintData.specific + '</div>';
+
+    var toggleExplainBtn = document.getElementById("toggleExplainBtn");
+    var specificHintBtn = document.getElementById("specificHintBtn");
+    var hintDetailBox = document.getElementById("hintDetailBox");
+    var hintSpecificBox = document.getElementById("hintSpecificBox");
+
+    if (toggleExplainBtn) {
+      toggleExplainBtn.addEventListener("click", function (e) {
+        e.stopPropagation();
+        hintDetailOpen = !hintDetailOpen;
+        if (hintDetailBox) hintDetailBox.className = "hint-detail" + (hintDetailOpen ? " open" : "");
+        toggleExplainBtn.textContent = hintDetailOpen ? "Verberg uitleg" : "Uitleg";
+      });
+    }
+
+    if (specificHintBtn) {
+      specificHintBtn.addEventListener("click", function (e) {
+        e.stopPropagation();
+        hintSpecificOpen = !hintSpecificOpen;
+        if (!hintDetailOpen && hintSpecificOpen) {
+          hintDetailOpen = true;
+          if (hintDetailBox) hintDetailBox.className = "hint-detail open";
+          if (toggleExplainBtn) toggleExplainBtn.textContent = "Verberg uitleg";
+        }
+        if (hintSpecificBox) hintSpecificBox.className = "hint-specific" + (hintSpecificOpen ? " open" : "");
+        specificHintBtn.textContent = hintSpecificOpen ? "Verberg specifiek" : "Specifiekere hint";
+      });
+    }
+  }
+
+  function showStatus(text) {
+    currentHintData = {
+      key: "Geavanceerde keten / bifurcatie",
+      title: text,
+      specific: "Geen extra locatiedetails."
+    };
+    hintDetailOpen = false;
+    hintSpecificOpen = false;
+    renderHintBanner();
   }
 
   function hideStatus() {
-    statusBannerEl.style.display = "none";
+    currentHintData = null;
+    hintDetailOpen = false;
+    hintSpecificOpen = false;
+    renderHintBanner();
   }
 
   function sanitizeGrid(rawArr) {
@@ -1049,15 +1201,28 @@ window.onerror = function (msg, url, line) {
     var houses = getHouses();
 
     for (var i = 0; i < 81; i++) {
-      if (cands[i].length === 1) return "Naked Single";
+      if (cands[i].length === 1) {
+        return {
+          key: "Naked Single",
+          title: "Naked Single",
+          specific: "Kijk naar " + cellLabel(i) + ": cijfer " + cands[i][0] + " is de enige overgebleven kandidaat."
+        };
+      }
     }
+
     for (var h = 0; h < houses.length; h++) {
       for (var d = 1; d <= 9; d++) {
         var pos = [];
         for (var k = 0; k < houses[h].length; k++) {
           if (cands[houses[h][k]].indexOf(d) !== -1) pos.push(houses[h][k]);
         }
-        if (pos.length === 1) return "Hidden Single";
+        if (pos.length === 1) {
+          return {
+            key: "Hidden Single",
+            title: "Hidden Single",
+            specific: "Kijk naar cijfer " + d + " in " + houseLabel(h) + ": dit cijfer kan alleen nog in " + cellLabel(pos[0]) + "."
+          };
+        }
       }
     }
 
@@ -1073,13 +1238,23 @@ window.onerror = function (msg, url, line) {
       for (var i1 = 0; i1 < rowPairs.length; i1++) {
         for (var i2 = i1 + 1; i2 < rowPairs.length; i2++) {
           if (rowPairs[i1].c1 === rowPairs[i2].c1 && rowPairs[i1].c2 === rowPairs[i2].c2) {
+            var elimCells = [];
             for (var rCheck = 0; rCheck < 9; rCheck++) {
               if (rCheck !== rowPairs[i1].r && rCheck !== rowPairs[i2].r) {
-                if (cands[rCheck * 9 + rowPairs[i1].c1].indexOf(xDigit) !== -1 ||
-                    cands[rCheck * 9 + rowPairs[i1].c2].indexOf(xDigit) !== -1) {
-                  return "X-Wing";
-                }
+                var idxA = rCheck * 9 + rowPairs[i1].c1;
+                var idxB = rCheck * 9 + rowPairs[i1].c2;
+                if (cands[idxA].indexOf(xDigit) !== -1) elimCells.push(cellLabel(idxA));
+                if (cands[idxB].indexOf(xDigit) !== -1) elimCells.push(cellLabel(idxB));
               }
+            }
+            if (elimCells.length > 0) {
+              return {
+                key: "X-Wing",
+                title: "X-Wing",
+                specific: "Cijfer " + xDigit + " op rijen " + (rowPairs[i1].r + 1) + " en " + (rowPairs[i2].r + 1) +
+                  " in kolommen " + (rowPairs[i1].c1 + 1) + " en " + (rowPairs[i1].c2 + 1) +
+                  " (wegstrepen in o.a. " + elimCells.slice(0, 4).join(", ") + ")."
+              };
             }
           }
         }
@@ -1110,12 +1285,21 @@ window.onerror = function (msg, url, line) {
             if (o3 === o4 && o3 !== pX && o3 !== pY) zCand = o3;
           }
           if (zCand) {
+            var zElim = [];
             for (var t = 0; t < 81; t++) {
               if (t !== piv && t !== wings[w1] && t !== wings[w2] &&
                   arePeers(t, wings[w1]) && arePeers(t, wings[w2]) &&
                   cands[t].indexOf(zCand) !== -1) {
-                return "XY-Wing";
+                zElim.push(cellLabel(t));
               }
+            }
+            if (zElim.length > 0) {
+              return {
+                key: "XY-Wing",
+                title: "XY-Wing",
+                specific: "Scharnier " + cellLabel(piv) + " met vleugels " + cellLabel(wings[w1]) + " en " + cellLabel(wings[w2]) +
+                  ": elimineer cijfer " + zCand + " in " + zElim.slice(0, 4).join(", ") + "."
+              };
             }
           }
         }
@@ -1145,14 +1329,23 @@ window.onerror = function (msg, url, line) {
             }
             if (unionCols.length === 3) {
               var activeR = [sRows[aIdx].r, sRows[bIdx2].r, sRows[cIdx2].r];
+              var sElim = [];
               for (var checkR = 0; checkR < 9; checkR++) {
                 if (activeR.indexOf(checkR) === -1) {
                   for (var uc = 0; uc < 3; uc++) {
-                    if (cands[checkR * 9 + unionCols[uc]].indexOf(sDigit) !== -1) {
-                      return "Swordfish";
-                    }
+                    var sIdx = checkR * 9 + unionCols[uc];
+                    if (cands[sIdx].indexOf(sDigit) !== -1) sElim.push(cellLabel(sIdx));
                   }
                 }
+              }
+              if (sElim.length > 0) {
+                return {
+                  key: "Swordfish",
+                  title: "Swordfish",
+                  specific: "Cijfer " + sDigit + " in rijen " + (activeR[0] + 1) + ", " + (activeR[1] + 1) + ", " + (activeR[2] + 1) +
+                    " op kolommen " + (unionCols[0] + 1) + ", " + (unionCols[1] + 1) + ", " + (unionCols[2] + 1) +
+                    " (wegstrepen in o.a. " + sElim.slice(0, 4).join(", ") + ")."
+                };
               }
             }
           }
@@ -1184,14 +1377,23 @@ window.onerror = function (msg, url, line) {
               }
               if (jUnion.length === 4) {
                 var jActiveR = [jRows[j1].r, jRows[j2].r, jRows[j3].r, jRows[j4].r];
+                var jElim = [];
                 for (var jCheckR = 0; jCheckR < 9; jCheckR++) {
                   if (jActiveR.indexOf(jCheckR) === -1) {
                     for (var ju = 0; ju < 4; ju++) {
-                      if (cands[jCheckR * 9 + jUnion[ju]].indexOf(jDigit) !== -1) {
-                        return "Jellyfish";
-                      }
+                      var jIdx = jCheckR * 9 + jUnion[ju];
+                      if (cands[jIdx].indexOf(jDigit) !== -1) jElim.push(cellLabel(jIdx));
                     }
                   }
+                }
+                if (jElim.length > 0) {
+                  return {
+                    key: "Jellyfish",
+                    title: "Jellyfish",
+                    specific: "Cijfer " + jDigit + " over vier rijen en vier kolommen (" +
+                      jUnion.map(function (colNum) { return "K" + (colNum + 1); }).join(", ") +
+                      "); wegstrepen in o.a. " + jElim.slice(0, 4).join(", ") + "."
+                  };
                 }
               }
             }
@@ -1200,7 +1402,25 @@ window.onerror = function (msg, url, line) {
       }
     }
 
-    return "Geavanceerde keten / bifurcatie (bijv. AIC, XY-Chain of aanname testen)";
+    var fewestCells = [];
+    var minLen = 99;
+    for (var m = 0; m < 81; m++) {
+      if (cands[m].length >= 2 && cands[m].length < minLen) {
+        minLen = cands[m].length;
+        fewestCells = [m];
+      } else if (cands[m].length === minLen && fewestCells.length < 4) {
+        fewestCells.push(m);
+      }
+    }
+
+    return {
+      key: "Geavanceerde keten / bifurcatie",
+      title: "Geavanceerde keten / bifurcatie (bijv. AIC, XY-Chain of aanname testen)",
+      specific: fewestCells.length > 0
+        ? "Begin bij vakjes met de minste kandidaten (" + minLen + "): " +
+          fewestCells.map(function (idxCell) { return cellLabel(idxCell) + " [" + cands[idxCell].join(",") + "]"; }).join(", ") + "."
+        : "Controleer of er nog open vakjes zijn met kandidaten."
+    };
   }
 
   function performClearAll() {
@@ -1255,8 +1475,11 @@ window.onerror = function (msg, url, line) {
     startToggleBtn.addEventListener("click", handleStartToggle);
 
     document.getElementById("hintBtn").addEventListener("click", function () {
-      var tech = findTechniqueHint();
-      showStatus("Richting: kijk naar een " + tech + ".");
+      var hintRes = findTechniqueHint();
+      currentHintData = hintRes;
+      hintDetailOpen = true;
+      hintSpecificOpen = false;
+      renderHintBanner();
     });
 
     document.getElementById("saveBtn").addEventListener("click", saveSnapshot);
