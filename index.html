@@ -604,7 +604,7 @@ window.onerror = function (msg, url, line) {
 };
 
 (function () {
-  var STORAGE_KEY = "sudoku_15star_scratchpad_v38";
+  var STORAGE_KEY = "sudoku_15star_scratchpad_v40";
 
   var DIGIT_THEME = {
     "1": { fill: "#fca5a5", hard: "#ef4444", text: "#991b1b" },
@@ -658,6 +658,7 @@ window.onerror = function (msg, url, line) {
   var dragMoved = false;
   var dragStartIdx = null;
   var dragAdditive = false;
+  var wasAlreadySelectedBeforeDown = false;
 
   var selectedDigits = ["1"];
   var showAllNotes = false;
@@ -669,7 +670,6 @@ window.onerror = function (msg, url, line) {
   var autoRemoveNotes = true;
   var activeDigit = "1";
 
-  var boardWrapEl = document.getElementById("boardWrap");
   var gridEl = document.getElementById("grid");
   var layerBarEl = document.getElementById("layerBar");
   var simBarEl = document.getElementById("simBar");
@@ -900,6 +900,123 @@ window.onerror = function (msg, url, line) {
     }
   }
 
+  function applyBulkDigitToSelection(dStr) {
+    if (selectedCells.length <= 1) return false;
+
+    if (definiteMode) {
+      var editableDef = [];
+      for (var i = 0; i < selectedCells.length; i++) {
+        var idx = selectedCells[i];
+        if (!(startLocked && state[idx].given)) {
+          editableDef.push(idx);
+        }
+      }
+      if (editableDef.length === 0) return false;
+
+      var allSameDef = true;
+      for (var j = 0; j < editableDef.length; j++) {
+        if (state[editableDef[j]].definite !== dStr) {
+          allSameDef = false;
+          break;
+        }
+      }
+
+      pushHistory();
+      for (var k = 0; k < editableDef.length; k++) {
+        var cIdx = editableDef[k];
+        var cellData = state[cIdx];
+        if (allSameDef) {
+          cellData.definite = null;
+          cellData.given = false;
+        } else {
+          cellData.definite = dStr;
+          cellData.given = false;
+          cellData.notes = {};
+          cellData.pinned = {};
+          cellData.marks = {};
+          cellData.simDigit = null;
+          if (autoRemoveNotes) {
+            removeDigitInPeers(cIdx, dStr);
+          }
+        }
+      }
+      saveToStorage();
+      return true;
+    }
+
+    if (multiSelect) {
+      var openSim = [];
+      for (var s = 0; s < selectedCells.length; s++) {
+        if (!state[selectedCells[s]].definite) {
+          openSim.push(selectedCells[s]);
+        }
+      }
+      if (openSim.length === 0) return false;
+
+      var allSameSim = true;
+      for (var s2 = 0; s2 < openSim.length; s2++) {
+        if (state[openSim[s2]].simDigit !== dStr) {
+          allSameSim = false;
+          break;
+        }
+      }
+
+      pushHistory();
+      for (var s3 = 0; s3 < openSim.length; s3++) {
+        var simIdx = openSim[s3];
+        var simCell = state[simIdx];
+        if (allSameSim) {
+          simCell.simDigit = null;
+        } else {
+          simCell.simDigit = dStr;
+          simCell.notes = {};
+          simCell.pinned = {};
+          simCell.marks = {};
+          if (autoRemoveNotes) {
+            removeDigitInPeers(simIdx, dStr);
+          }
+        }
+      }
+      saveToStorage();
+      return true;
+    }
+
+    var openCells = [];
+    for (var m = 0; m < selectedCells.length; m++) {
+      if (!state[selectedCells[m]].definite) {
+        openCells.push(selectedCells[m]);
+      }
+    }
+    if (openCells.length === 0) return false;
+
+    var allHaveDigit = true;
+    for (var m2 = 0; m2 < openCells.length; m2++) {
+      var cd = state[openCells[m2]];
+      if (!(cd.marks[dStr] && cd.notes[dStr])) {
+        allHaveDigit = false;
+        break;
+      }
+    }
+
+    pushHistory();
+    for (var m3 = 0; m3 < openCells.length; m3++) {
+      var targetCell = state[openCells[m3]];
+      if (allHaveDigit) {
+        delete targetCell.marks[dStr];
+        delete targetCell.notes[dStr];
+        delete targetCell.pinned[dStr];
+      } else {
+        targetCell.marks[dStr] = true;
+        targetCell.notes[dStr] = "on";
+        if (isCellPinned(targetCell)) {
+          targetCell.pinned[dStr] = true;
+        }
+      }
+    }
+    saveToStorage();
+    return true;
+  }
+
   function selectTopDigit(dStr) {
     showAllNotes = false;
     allNotesInMulti = false;
@@ -920,6 +1037,11 @@ window.onerror = function (msg, url, line) {
       selectedDigits = sortDigitsAsc(selectedDigits);
     }
     syncActiveSimDigit();
+
+    if (selectedCells.length > 1) {
+      applyBulkDigitToSelection(dStr);
+    }
+
     renderAll();
   }
 
@@ -977,6 +1099,9 @@ window.onerror = function (msg, url, line) {
         }
         btn.addEventListener("click", function () {
           activeSimDigit = dStr;
+          if (selectedCells.length > 1) {
+            applyBulkDigitToSelection(dStr);
+          }
           renderAll();
         });
         simBarEl.appendChild(btn);
@@ -992,6 +1117,14 @@ window.onerror = function (msg, url, line) {
     eraseBtn.style.color = "#0f172a";
     eraseBtn.addEventListener("click", function () {
       activeSimDigit = "erase";
+      if (selectedCells.length > 1 && multiSelect) {
+        pushHistory();
+        for (var i = 0; i < selectedCells.length; i++) {
+          var c = state[selectedCells[i]];
+          if (!c.definite) c.simDigit = null;
+        }
+        saveToStorage();
+      }
       renderAll();
     });
     simBarEl.appendChild(eraseBtn);
@@ -1177,6 +1310,7 @@ window.onerror = function (msg, url, line) {
           dragMoved = false;
           dragStartIdx = index;
           dragAdditive = Boolean(e.shiftKey || e.metaKey || e.ctrlKey);
+          wasAlreadySelectedBeforeDown = selectedCells.length === 1 && selectedCells[0] === index;
 
           if (!dragAdditive) {
             selectedCells = [index];
@@ -1207,13 +1341,19 @@ window.onerror = function (msg, url, line) {
       if (!isDraggingSelect) return;
       var wasClick = !dragMoved && dragStartIdx !== null && !dragAdditive;
       var targetIdx = dragStartIdx;
+      var alreadySelected = wasAlreadySelectedBeforeDown;
       isDraggingSelect = false;
       dragMoved = false;
       dragStartIdx = null;
       dragAdditive = false;
+      wasAlreadySelectedBeforeDown = false;
 
       if (wasClick) {
         selectedCells = [targetIdx];
+        if (isCellPinned(state[targetIdx]) && !alreadySelected) {
+          renderAll();
+          return;
+        }
         applyCellAction(targetIdx);
       }
     });
