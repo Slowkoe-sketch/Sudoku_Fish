@@ -188,6 +188,24 @@ body {
   color: #ffffff;
 }
 
+.pin-toggle-btn {
+  height: 32px;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: bold;
+  line-height: 1;
+  border: 1.5px solid #0f766e;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #0f766e;
+  cursor: pointer;
+}
+
+.pin-toggle-btn.active {
+  background: #0f766e;
+  color: #ffffff;
+}
+
 .def-color-square-btn {
   width: 32px;
   height: 32px;
@@ -242,7 +260,6 @@ body {
   color: #ffffff;
 }
 
-/* Gecentreerde balk met geselecteerde cijfers in hardere kleur (oplopend) */
 .sim-bar {
   display: none;
   justify-content: center;
@@ -366,6 +383,8 @@ body {
 }
 
 .notes-grid {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   display: grid;
@@ -383,6 +402,29 @@ body {
   font-weight: 800;
   color: #0f172a;
   line-height: 1;
+}
+
+/* Gecentreerde vastgezette potloodcijfers in het midden van de cel */
+.pinned-notes {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 1px 4px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1.5px solid #0f172a;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.14);
+  pointer-events: none;
+}
+
+.pinned-num {
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1.1;
+  padding: 0 1px;
 }
 
 .controls-bottom {
@@ -487,6 +529,7 @@ body {
   <div class="mode-row">
     <div class="mode-left">
       <button type="button" id="definiteModeBtn" class="def-toggle-btn">Definitief</button>
+      <button type="button" id="pinModeBtn" class="pin-toggle-btn">Vastzetten</button>
       <button type="button" id="defColorBtn" class="def-color-square-btn active" title="Definitieve kleur aan/uit">Kleur</button>
     </div>
 
@@ -544,7 +587,7 @@ window.onerror = function (msg, url, line) {
 };
 
 (function () {
-  var STORAGE_KEY = "sudoku_15star_scratchpad_v35";
+  var STORAGE_KEY = "sudoku_15star_scratchpad_v36";
 
   var DIGIT_THEME = {
     "1": { fill: "#fca5a5", hard: "#ef4444", text: "#991b1b" },
@@ -575,6 +618,7 @@ window.onerror = function (msg, url, line) {
         definite: null,
         given: false,
         notes: {},
+        pinned: {},
         marks: {},
         simDigit: null
       });
@@ -598,6 +642,7 @@ window.onerror = function (msg, url, line) {
   var multiSelect = false;
   var activeSimDigit = "1";
   var definiteMode = false;
+  var pinMode = false;
   var definiteColorEnabled = true;
   var autoRemoveNotes = true;
   var activeDigit = "1";
@@ -607,6 +652,7 @@ window.onerror = function (msg, url, line) {
   var simBarEl = document.getElementById("simBar");
   var statusBannerEl = document.getElementById("statusBanner");
   var definiteModeBtn = document.getElementById("definiteModeBtn");
+  var pinModeBtn = document.getElementById("pinModeBtn");
   var defColorBtn = document.getElementById("defColorBtn");
   var undoBtn = document.getElementById("undoBtn");
   var restoreBtn = document.getElementById("restoreBtn");
@@ -686,17 +732,6 @@ window.onerror = function (msg, url, line) {
     }
   }
 
-  function showStatus(text) {
-    currentHintData = {
-      key: "Geavanceerde keten / bifurcatie",
-      title: text,
-      specific: "Geen extra locatiedetails."
-    };
-    hintDetailOpen = false;
-    hintSpecificOpen = false;
-    renderHintBanner();
-  }
-
   function hideStatus() {
     currentHintData = null;
     hintDetailOpen = false;
@@ -713,6 +748,7 @@ window.onerror = function (msg, url, line) {
         definite: c.definite ? String(c.definite) : null,
         given: Boolean(c.given),
         notes: c.notes && typeof c.notes === "object" ? JSON.parse(JSON.stringify(c.notes)) : {},
+        pinned: c.pinned && typeof c.pinned === "object" ? JSON.parse(JSON.stringify(c.pinned)) : {},
         marks: c.marks && typeof c.marks === "object" ? JSON.parse(JSON.stringify(c.marks)) : {},
         simDigit: c.simDigit && DIGIT_THEME[String(c.simDigit)] ? String(c.simDigit) : null
       });
@@ -934,6 +970,7 @@ window.onerror = function (msg, url, line) {
 
       if ((sameRow || sameCol || sameBox) && !state[i].definite) {
         delete state[i].notes[digit];
+        delete state[i].pinned[digit];
         delete state[i].marks[digit];
       }
     }
@@ -954,6 +991,7 @@ window.onerror = function (msg, url, line) {
         cellData.definite = activeDigit;
         cellData.given = false;
         cellData.notes = {};
+        cellData.pinned = {};
         cellData.marks = {};
         cellData.simDigit = null;
         if (autoRemoveNotes) {
@@ -972,10 +1010,23 @@ window.onerror = function (msg, url, line) {
       } else {
         cellData.simDigit = activeSimDigit;
         cellData.notes = {};
+        cellData.pinned = {};
         cellData.marks = {};
         if (autoRemoveNotes) {
           removeDigitInPeers(idx, activeSimDigit);
         }
+      }
+    } else if (pinMode) {
+      if (cellData.definite) {
+        return;
+      }
+      pushHistory();
+      if (cellData.pinned[activeDigit]) {
+        delete cellData.pinned[activeDigit];
+      } else {
+        cellData.pinned[activeDigit] = true;
+        cellData.notes[activeDigit] = "on";
+        cellData.marks[activeDigit] = true;
       }
     } else {
       if (cellData.definite) {
@@ -987,6 +1038,7 @@ window.onerror = function (msg, url, line) {
       if (hasMark && hasNote) {
         delete cellData.marks[activeDigit];
         delete cellData.notes[activeDigit];
+        delete cellData.pinned[activeDigit];
       } else {
         cellData.marks[activeDigit] = true;
         cellData.notes[activeDigit] = "on";
@@ -1046,6 +1098,7 @@ window.onerror = function (msg, url, line) {
 
   function renderAll() {
     definiteModeBtn.className = "def-toggle-btn" + (definiteMode ? " active" : "");
+    pinModeBtn.className = "pin-toggle-btn" + (pinMode ? " active" : "");
     defColorBtn.className = "def-color-square-btn" + (definiteColorEnabled ? " active" : "");
 
     var showSim = multiSelect;
@@ -1080,10 +1133,12 @@ window.onerror = function (msg, url, line) {
       var notesGrid = document.createElement("div");
       notesGrid.className = "notes-grid";
       var anyNote = false;
+      var pinnedList = [];
 
       for (var n = 1; n <= 9; n++) {
         var nStr = String(n);
         var span = document.createElement("span");
+        var isPinned = Boolean(cellData.pinned && cellData.pinned[nStr]);
         var status = cellData.notes[nStr];
         var showInCurrentView = status && (
           showAllNotes ||
@@ -1092,7 +1147,9 @@ window.onerror = function (msg, url, line) {
           (multiSelect && !allNotesInMulti && selectedDigits.indexOf(nStr) !== -1)
         );
 
-        if (showInCurrentView) {
+        if (isPinned && status) {
+          pinnedList.push(nStr);
+        } else if (showInCurrentView) {
           anyNote = true;
           span.className = "note-num";
           span.textContent = nStr;
@@ -1118,6 +1175,20 @@ window.onerror = function (msg, url, line) {
         simEl.className = multiSelect ? "sim-num" : "definite-num";
         simEl.textContent = cellData.simDigit;
         cellEl.appendChild(simEl);
+      } else if (pinnedList.length > 0) {
+        var pinWrap = document.createElement("div");
+        pinWrap.className = "pinned-notes";
+        for (var p = 0; p < pinnedList.length; p++) {
+          var pDigit = pinnedList[p];
+          var pSpan = document.createElement("span");
+          pSpan.className = "pinned-num";
+          pSpan.textContent = pDigit;
+          if (DIGIT_THEME[pDigit]) {
+            pSpan.style.color = DIGIT_THEME[pDigit].text;
+          }
+          pinWrap.appendChild(pSpan);
+        }
+        cellEl.appendChild(pinWrap);
       }
     }
   }
@@ -1451,6 +1522,13 @@ window.onerror = function (msg, url, line) {
   function bindControls() {
     definiteModeBtn.addEventListener("click", function () {
       definiteMode = !definiteMode;
+      if (definiteMode) pinMode = false;
+      renderAll();
+    });
+
+    pinModeBtn.addEventListener("click", function () {
+      pinMode = !pinMode;
+      if (pinMode) definiteMode = false;
       renderAll();
     });
 
@@ -1518,6 +1596,7 @@ window.onerror = function (msg, url, line) {
           var d = selectedDigits[s];
           delete state[i].marks[d];
           delete state[i].notes[d];
+          delete state[i].pinned[d];
         }
       }
       saveToStorage();
