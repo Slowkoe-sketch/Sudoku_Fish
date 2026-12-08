@@ -304,6 +304,7 @@ body {
   background: #ffffff;
   border: 3px solid #0f172a;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  touch-action: none;
 }
 
 @media (max-width: 400px) {
@@ -367,7 +368,6 @@ body {
   border-bottom: none;
 }
 
-/* Zichtbare selectie van het actieve vakje */
 .cell.selected-cell::after {
   content: "";
   position: absolute;
@@ -420,7 +420,6 @@ body {
   line-height: 1;
 }
 
-/* Gecentreerde vastgezette potloodcijfers in het midden van de cel */
 .pinned-notes {
   position: relative;
   z-index: 3;
@@ -560,7 +559,7 @@ body {
   <div id="simBar" class="sim-bar"></div>
 </div>
 
-<div class="board-wrap">
+<div class="board-wrap" id="boardWrap">
   <div id="grid" class="grid"></div>
   <div class="box-grid" aria-hidden="true">
     <div class="box-cell"></div>
@@ -605,7 +604,7 @@ window.onerror = function (msg, url, line) {
 };
 
 (function () {
-  var STORAGE_KEY = "sudoku_15star_scratchpad_v37";
+  var STORAGE_KEY = "sudoku_15star_scratchpad_v38";
 
   var DIGIT_THEME = {
     "1": { fill: "#fca5a5", hard: "#ef4444", text: "#991b1b" },
@@ -654,7 +653,12 @@ window.onerror = function (msg, url, line) {
   var hintDetailOpen = false;
   var hintSpecificOpen = false;
 
-  var selectedCellIdx = null;
+  var selectedCells = [];
+  var isDraggingSelect = false;
+  var dragMoved = false;
+  var dragStartIdx = null;
+  var dragAdditive = false;
+
   var selectedDigits = ["1"];
   var showAllNotes = false;
   var allNotesInMulti = false;
@@ -665,6 +669,7 @@ window.onerror = function (msg, url, line) {
   var autoRemoveNotes = true;
   var activeDigit = "1";
 
+  var boardWrapEl = document.getElementById("boardWrap");
   var gridEl = document.getElementById("grid");
   var layerBarEl = document.getElementById("layerBar");
   var simBarEl = document.getElementById("simBar");
@@ -684,6 +689,26 @@ window.onerror = function (msg, url, line) {
     return arr.slice().sort(function (a, b) {
       return Number(a) - Number(b);
     });
+  }
+
+  function isSelected(idx) {
+    return selectedCells.indexOf(idx) !== -1;
+  }
+
+  function addToSelection(idx) {
+    if (idx === null || idx === undefined || idx < 0 || idx > 80) return;
+    if (selectedCells.indexOf(idx) === -1) {
+      selectedCells.push(idx);
+    }
+  }
+
+  function toggleInSelection(idx) {
+    var pos = selectedCells.indexOf(idx);
+    if (pos !== -1) {
+      selectedCells.splice(pos, 1);
+    } else {
+      selectedCells.push(idx);
+    }
   }
 
   function cellLabel(idx) {
@@ -1013,21 +1038,41 @@ window.onerror = function (msg, url, line) {
     return false;
   }
 
-  function togglePinSelectedCell() {
-    if (selectedCellIdx === null) return;
-    var cellData = state[selectedCellIdx];
-    if (!cellData || cellData.definite) return;
+  function getPinnableSelectedIndices() {
+    var result = [];
+    for (var i = 0; i < selectedCells.length; i++) {
+      var idx = selectedCells[i];
+      var cellData = state[idx];
+      if (cellData && !cellData.definite && getCellNotesList(cellData).length > 0) {
+        result.push(idx);
+      }
+    }
+    return result;
+  }
 
-    var notesList = getCellNotesList(cellData);
-    if (notesList.length === 0) return;
+  function togglePinSelectedCells() {
+    var targets = getPinnableSelectedIndices();
+    if (targets.length === 0) return;
+
+    var anyUnpinned = false;
+    for (var i = 0; i < targets.length; i++) {
+      if (!isCellPinned(state[targets[i]])) {
+        anyUnpinned = true;
+        break;
+      }
+    }
 
     pushHistory();
-    if (isCellPinned(cellData)) {
-      cellData.pinned = {};
-    } else {
-      cellData.pinned = {};
-      for (var i = 0; i < notesList.length; i++) {
-        cellData.pinned[notesList[i]] = true;
+    for (var j = 0; j < targets.length; j++) {
+      var cellData = state[targets[j]];
+      var notesList = getCellNotesList(cellData);
+      if (anyUnpinned) {
+        cellData.pinned = {};
+        for (var k = 0; k < notesList.length; k++) {
+          cellData.pinned[notesList[k]] = true;
+        }
+      } else {
+        cellData.pinned = {};
       }
     }
 
@@ -1035,8 +1080,7 @@ window.onerror = function (msg, url, line) {
     renderAll();
   }
 
-  function handleCellClick(idx) {
-    selectedCellIdx = idx;
+  function applyCellAction(idx) {
     var cellData = state[idx];
 
     if (definiteMode) {
@@ -1093,7 +1137,6 @@ window.onerror = function (msg, url, line) {
       } else {
         cellData.marks[activeDigit] = true;
         cellData.notes[activeDigit] = "on";
-        // Als dit vakje al vastgezette potloodcijfers had, zet het nieuwe cijfer direct mee vast
         if (isCellPinned(cellData)) {
           cellData.pinned[activeDigit] = true;
         }
@@ -1102,6 +1145,21 @@ window.onerror = function (msg, url, line) {
 
     saveToStorage();
     renderAll();
+  }
+
+  function getCellIndexFromPoint(clientX, clientY) {
+    var rect = gridEl.getBoundingClientRect();
+    if (
+      clientX < rect.left || clientX > rect.right ||
+      clientY < rect.top || clientY > rect.bottom
+    ) {
+      return null;
+    }
+    var col = Math.floor(((clientX - rect.left) / rect.width) * 9);
+    var row = Math.floor(((clientY - rect.top) / rect.height) * 9);
+    col = Math.max(0, Math.min(8, col));
+    row = Math.max(0, Math.min(8, row));
+    return row * 9 + col;
   }
 
   function buildGrid() {
@@ -1113,12 +1171,52 @@ window.onerror = function (msg, url, line) {
         cell.className = "cell";
         cell.setAttribute("data-index", String(index));
 
-        cell.addEventListener("click", function () {
-          handleCellClick(index);
+        cell.addEventListener("pointerdown", function (e) {
+          if (e.button !== undefined && e.button !== 0 && e.pointerType === "mouse") return;
+          isDraggingSelect = true;
+          dragMoved = false;
+          dragStartIdx = index;
+          dragAdditive = Boolean(e.shiftKey || e.metaKey || e.ctrlKey);
+
+          if (!dragAdditive) {
+            selectedCells = [index];
+          } else {
+            toggleInSelection(index);
+          }
+          renderAll();
         });
+
         gridEl.appendChild(cell);
       })(i);
     }
+
+    document.addEventListener("pointermove", function (e) {
+      if (!isDraggingSelect) return;
+      var overIdx = getCellIndexFromPoint(e.clientX, e.clientY);
+      if (overIdx === null) return;
+      if (overIdx !== dragStartIdx) {
+        dragMoved = true;
+      }
+      if (dragMoved) {
+        addToSelection(overIdx);
+        renderAll();
+      }
+    });
+
+    document.addEventListener("pointerup", function () {
+      if (!isDraggingSelect) return;
+      var wasClick = !dragMoved && dragStartIdx !== null && !dragAdditive;
+      var targetIdx = dragStartIdx;
+      isDraggingSelect = false;
+      dragMoved = false;
+      dragStartIdx = null;
+      dragAdditive = false;
+
+      if (wasClick) {
+        selectedCells = [targetIdx];
+        applyCellAction(targetIdx);
+      }
+    });
   }
 
   function getCellFillBackground(cellData) {
@@ -1152,16 +1250,8 @@ window.onerror = function (msg, url, line) {
   }
 
   function updatePinButtonUI() {
-    if (selectedCellIdx === null) {
-      pinNotesBtn.disabled = true;
-      pinNotesBtn.textContent = "Vastzetten";
-      pinNotesBtn.className = "pin-action-btn";
-      return;
-    }
-
-    var cellData = state[selectedCellIdx];
-    var notesList = getCellNotesList(cellData);
-    if (!cellData || cellData.definite || notesList.length === 0) {
+    var targets = getPinnableSelectedIndices();
+    if (targets.length === 0) {
       pinNotesBtn.disabled = true;
       pinNotesBtn.textContent = "Vastzetten";
       pinNotesBtn.className = "pin-action-btn";
@@ -1169,11 +1259,20 @@ window.onerror = function (msg, url, line) {
     }
 
     pinNotesBtn.disabled = false;
-    if (isCellPinned(cellData)) {
-      pinNotesBtn.textContent = "Losmaken";
+    var allPinned = true;
+    for (var i = 0; i < targets.length; i++) {
+      if (!isCellPinned(state[targets[i]])) {
+        allPinned = false;
+        break;
+      }
+    }
+
+    var countLabel = targets.length > 1 ? " (" + targets.length + ")" : "";
+    if (allPinned) {
+      pinNotesBtn.textContent = "Losmaken" + countLabel;
       pinNotesBtn.className = "pin-action-btn pinned-active";
     } else {
-      pinNotesBtn.textContent = "Vastzetten";
+      pinNotesBtn.textContent = "Vastzetten" + countLabel;
       pinNotesBtn.className = "pin-action-btn";
     }
   }
@@ -1209,7 +1308,7 @@ window.onerror = function (msg, url, line) {
     for (var i = 0; i < 81; i++) {
       var cellEl = cells[i];
       var cellData = state[i];
-      cellEl.className = "cell" + (selectedCellIdx === i ? " selected-cell" : "");
+      cellEl.className = "cell" + (isSelected(i) ? " selected-cell" : "");
       cellEl.innerHTML = "";
       cellEl.style.background = getCellFillBackground(cellData);
 
@@ -1596,7 +1695,7 @@ window.onerror = function (msg, url, line) {
     startState = null;
     multiStartState = null;
     startLocked = false;
-    selectedCellIdx = null;
+    selectedCells = [];
     hideStatus();
     saveToStorage();
     updateStartUI();
@@ -1610,7 +1709,7 @@ window.onerror = function (msg, url, line) {
     });
 
     pinNotesBtn.addEventListener("click", function () {
-      togglePinSelectedCell();
+      togglePinSelectedCells();
     });
 
     defColorBtn.addEventListener("click", function () {
