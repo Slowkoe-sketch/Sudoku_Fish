@@ -544,7 +544,7 @@ window.onerror = function (msg, url, line) {
 };
 
 (function () {
-  var STORAGE_KEY = "sudoku_15star_scratchpad_v34";
+  var STORAGE_KEY = "sudoku_15star_scratchpad_v35";
 
   var DIGIT_THEME = {
     "1": { fill: "#fca5a5", hard: "#ef4444", text: "#991b1b" },
@@ -1130,7 +1130,7 @@ window.onerror = function (msg, url, line) {
     return Math.floor(r1 / 3) === Math.floor(r2 / 3) && Math.floor(c1 / 3) === Math.floor(c2 / 3);
   }
 
-  function getCandidates() {
+  function getLogicalCandidates() {
     var cands = [];
     for (var i = 0; i < 81; i++) {
       var cell = state[i];
@@ -1142,17 +1142,8 @@ window.onerror = function (msg, url, line) {
 
       var row = Math.floor(i / 9), col = i % 9;
       var boxR = Math.floor(row / 3) * 3, boxC = Math.floor(col / 3) * 3;
-      var notedDigits = [];
-      for (var k = 1; k <= 9; k++) {
-        if (cell.notes && cell.notes[String(k)]) {
-          notedDigits.push(k);
-        }
-      }
-
       var list = [];
-      var digitsToCheck = notedDigits.length > 0 ? notedDigits : [1, 2, 3, 4, 5, 6, 7, 8, 9];
-      for (var idxD = 0; idxD < digitsToCheck.length; idxD++) {
-        var d = digitsToCheck[idxD];
+      for (var d = 1; d <= 9; d++) {
         var dStr = String(d);
         var conflict = false;
         for (var j = 0; j < 81; j++) {
@@ -1168,6 +1159,27 @@ window.onerror = function (msg, url, line) {
         if (!conflict) list.push(d);
       }
       cands.push(list);
+    }
+    return cands;
+  }
+
+  function getNoteAwareCandidates() {
+    var logical = getLogicalCandidates();
+    var cands = [];
+    for (var i = 0; i < 81; i++) {
+      var cell = state[i];
+      var fixedDigit = cell.definite || (multiSelect ? cell.simDigit : null);
+      if (fixedDigit || logical[i].length === 0) {
+        cands.push([]);
+        continue;
+      }
+      var notedDigits = [];
+      for (var k = 1; k <= 9; k++) {
+        if (cell.notes && cell.notes[String(k)] && logical[i].indexOf(k) !== -1) {
+          notedDigits.push(k);
+        }
+      }
+      cands.push(notedDigits.length > 0 ? notedDigits : logical[i].slice());
     }
     return cands;
   }
@@ -1197,15 +1209,16 @@ window.onerror = function (msg, url, line) {
   }
 
   function findTechniqueHint() {
-    var cands = getCandidates();
+    var logicalCands = getLogicalCandidates();
+    var cands = getNoteAwareCandidates();
     var houses = getHouses();
 
     for (var i = 0; i < 81; i++) {
-      if (cands[i].length === 1) {
+      if (logicalCands[i].length === 1) {
         return {
           key: "Naked Single",
           title: "Naked Single",
-          specific: "Kijk naar " + cellLabel(i) + ": cijfer " + cands[i][0] + " is de enige overgebleven kandidaat."
+          specific: "Kijk naar " + cellLabel(i) + ": cijfer " + logicalCands[i][0] + " is de enige mogelijke kandidaat."
         };
       }
     }
@@ -1214,7 +1227,7 @@ window.onerror = function (msg, url, line) {
       for (var d = 1; d <= 9; d++) {
         var pos = [];
         for (var k = 0; k < houses[h].length; k++) {
-          if (cands[houses[h][k]].indexOf(d) !== -1) pos.push(houses[h][k]);
+          if (logicalCands[houses[h][k]].indexOf(d) !== -1) pos.push(houses[h][k]);
         }
         if (pos.length === 1) {
           return {
@@ -1405,10 +1418,10 @@ window.onerror = function (msg, url, line) {
     var fewestCells = [];
     var minLen = 99;
     for (var m = 0; m < 81; m++) {
-      if (cands[m].length >= 2 && cands[m].length < minLen) {
-        minLen = cands[m].length;
+      if (logicalCands[m].length >= 2 && logicalCands[m].length < minLen) {
+        minLen = logicalCands[m].length;
         fewestCells = [m];
-      } else if (cands[m].length === minLen && fewestCells.length < 4) {
+      } else if (logicalCands[m].length === minLen && fewestCells.length < 4) {
         fewestCells.push(m);
       }
     }
@@ -1418,7 +1431,7 @@ window.onerror = function (msg, url, line) {
       title: "Geavanceerde keten / bifurcatie (bijv. AIC, XY-Chain of aanname testen)",
       specific: fewestCells.length > 0
         ? "Begin bij vakjes met de minste kandidaten (" + minLen + "): " +
-          fewestCells.map(function (idxCell) { return cellLabel(idxCell) + " [" + cands[idxCell].join(",") + "]"; }).join(", ") + "."
+          fewestCells.map(function (idxCell) { return cellLabel(idxCell) + " [" + logicalCands[idxCell].join(",") + "]"; }).join(", ") + "."
         : "Controleer of er nog open vakjes zijn met kandidaten."
     };
   }
