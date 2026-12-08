@@ -289,6 +289,16 @@ body {
   text-shadow: 0 0 3px #ffffff, 0 0 6px #ffffff;
 }
 
+.sim-num {
+  font-size: 23px;
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1;
+  z-index: 3;
+  pointer-events: none;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+}
+
 .notes-grid {
   width: 100%;
   height: 100%;
@@ -468,7 +478,7 @@ window.onerror = function (msg, url, line) {
 };
 
 (function () {
-  var STORAGE_KEY = "sudoku_15star_scratchpad_v29";
+  var STORAGE_KEY = "sudoku_15star_scratchpad_v30";
 
   var DIGIT_THEME = {
     "1": { fill: "#fca5a5", hard: "#ef4444", text: "#991b1b" },
@@ -769,9 +779,6 @@ window.onerror = function (msg, url, line) {
       if ((sameRow || sameCol || sameBox) && !state[i].definite) {
         delete state[i].notes[digit];
         delete state[i].marks[digit];
-        if (state[i].simDigit === digit) {
-          state[i].simDigit = null;
-        }
       }
     }
   }
@@ -797,7 +804,10 @@ window.onerror = function (msg, url, line) {
           removeDigitInPeers(idx, activeDigit);
         }
       }
-    } else if (multiSelect && !showAllNotes && !allNotesInMulti) {
+    } else if (multiSelect) {
+      if (cellData.definite) {
+        return;
+      }
       pushHistory();
       if (activeSimDigit === "erase") {
         cellData.simDigit = null;
@@ -805,8 +815,16 @@ window.onerror = function (msg, url, line) {
         cellData.simDigit = null;
       } else {
         cellData.simDigit = activeSimDigit;
+        cellData.notes = {};
+        cellData.marks = {};
+        if (autoRemoveNotes) {
+          removeDigitInPeers(idx, activeSimDigit);
+        }
       }
     } else {
+      if (cellData.definite) {
+        return;
+      }
       pushHistory();
       var hasMark = Boolean(cellData.marks[activeDigit]);
       var hasNote = Boolean(cellData.notes[activeDigit]);
@@ -841,10 +859,10 @@ window.onerror = function (msg, url, line) {
   }
 
   function getCellFillBackground(cellData) {
-    if (showAllNotes) return "#ffffff";
-    if (multiSelect && !allNotesInMulti && cellData.simDigit && DIGIT_THEME[cellData.simDigit]) {
+    if (multiSelect && cellData.simDigit && DIGIT_THEME[cellData.simDigit]) {
       return DIGIT_THEME[cellData.simDigit].hard;
     }
+    if (showAllNotes) return "#ffffff";
     var ordered = sortDigitsAsc(selectedDigits);
     var visibleFills = [];
     for (var i = 0; i < ordered.length; i++) {
@@ -939,6 +957,11 @@ window.onerror = function (msg, url, line) {
         defEl.textContent = cellData.definite;
         defEl.style.color = "#0f172a";
         cellEl.appendChild(defEl);
+      } else if (cellData.simDigit) {
+        var simEl = document.createElement("span");
+        simEl.className = "sim-num";
+        simEl.textContent = cellData.simDigit;
+        cellEl.appendChild(simEl);
       }
     }
   }
