@@ -478,7 +478,7 @@ window.onerror = function (msg, url, line) {
 };
 
 (function () {
-  var STORAGE_KEY = "sudoku_15star_scratchpad_v31";
+  var STORAGE_KEY = "sudoku_15star_scratchpad_v32";
 
   var DIGIT_THEME = {
     "1": { fill: "#fca5a5", hard: "#ef4444", text: "#991b1b" },
@@ -981,18 +981,32 @@ window.onerror = function (msg, url, line) {
   function getCandidates() {
     var cands = [];
     for (var i = 0; i < 81; i++) {
-      if (state[i].definite) {
+      var cell = state[i];
+      var fixedDigit = cell.definite || (multiSelect ? cell.simDigit : null);
+      if (fixedDigit) {
         cands.push([]);
         continue;
       }
+
       var row = Math.floor(i / 9), col = i % 9;
       var boxR = Math.floor(row / 3) * 3, boxC = Math.floor(col / 3) * 3;
+      var notedDigits = [];
+      for (var k = 1; k <= 9; k++) {
+        if (cell.notes && cell.notes[String(k)]) {
+          notedDigits.push(k);
+        }
+      }
+
       var list = [];
-      for (var d = 1; d <= 9; d++) {
+      var digitsToCheck = notedDigits.length > 0 ? notedDigits : [1, 2, 3, 4, 5, 6, 7, 8, 9];
+      for (var idxD = 0; idxD < digitsToCheck.length; idxD++) {
+        var d = digitsToCheck[idxD];
         var dStr = String(d);
         var conflict = false;
         for (var j = 0; j < 81; j++) {
-          if (j === i || !state[j].definite || state[j].definite !== dStr) continue;
+          if (j === i) continue;
+          var peerFixed = state[j].definite || (multiSelect ? state[j].simDigit : null);
+          if (!peerFixed || peerFixed !== dStr) continue;
           var r = Math.floor(j / 9), c = j % 9;
           if (r === row || c === col || (r >= boxR && r < boxR + 3 && c >= boxC && c < boxC + 3)) {
             conflict = true;
