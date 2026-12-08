@@ -478,7 +478,7 @@ window.onerror = function (msg, url, line) {
 };
 
 (function () {
-  var STORAGE_KEY = "sudoku_15star_scratchpad_v32";
+  var STORAGE_KEY = "sudoku_15star_scratchpad_v33";
 
   var DIGIT_THEME = {
     "1": { fill: "#fca5a5", hard: "#ef4444", text: "#991b1b" },
@@ -963,7 +963,7 @@ window.onerror = function (msg, url, line) {
         cellEl.appendChild(defEl);
       } else if (cellData.simDigit) {
         var simEl = document.createElement("span");
-        simEl.className = "sim-num";
+        simEl.className = multiSelect ? "sim-num" : "definite-num";
         simEl.textContent = cellData.simDigit;
         cellEl.appendChild(simEl);
       }
@@ -1233,6 +1233,12 @@ window.onerror = function (msg, url, line) {
         multiStartState = JSON.parse(JSON.stringify(state));
         selectedDigits = sortDigitsAsc(selectedDigits);
       } else {
+        for (var i = 0; i < 81; i++) {
+          if (state[i].simDigit && !state[i].definite) {
+            state[i].definite = state[i].simDigit;
+            state[i].simDigit = null;
+          }
+        }
         multiStartState = null;
         if (selectedDigits.length > 0) {
           selectedDigits = [activeDigit];
