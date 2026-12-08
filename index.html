@@ -188,7 +188,7 @@ body {
   color: #ffffff;
 }
 
-.pin-toggle-btn {
+.pin-action-btn {
   height: 32px;
   padding: 0 10px;
   font-size: 12px;
@@ -201,7 +201,12 @@ body {
   cursor: pointer;
 }
 
-.pin-toggle-btn.active {
+.pin-action-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.pin-action-btn.pinned-active {
   background: #0f766e;
   color: #ffffff;
 }
@@ -362,6 +367,17 @@ body {
   border-bottom: none;
 }
 
+/* Zichtbare selectie van het actieve vakje */
+.cell.selected-cell::after {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  border: 2.5px solid #0284c7;
+  border-radius: 3px;
+  pointer-events: none;
+  z-index: 5;
+}
+
 .definite-num {
   font-size: 23px;
   font-weight: 800;
@@ -411,10 +427,12 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-wrap: wrap;
   gap: 2px;
+  max-width: 90%;
   padding: 1px 4px;
   border-radius: 5px;
-  background: rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.92);
   border: 1.5px solid #0f172a;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.14);
   pointer-events: none;
@@ -529,7 +547,7 @@ body {
   <div class="mode-row">
     <div class="mode-left">
       <button type="button" id="definiteModeBtn" class="def-toggle-btn">Definitief</button>
-      <button type="button" id="pinModeBtn" class="pin-toggle-btn">Vastzetten</button>
+      <button type="button" id="pinNotesBtn" class="pin-action-btn" disabled>Vastzetten</button>
       <button type="button" id="defColorBtn" class="def-color-square-btn active" title="Definitieve kleur aan/uit">Kleur</button>
     </div>
 
@@ -587,7 +605,7 @@ window.onerror = function (msg, url, line) {
 };
 
 (function () {
-  var STORAGE_KEY = "sudoku_15star_scratchpad_v36";
+  var STORAGE_KEY = "sudoku_15star_scratchpad_v37";
 
   var DIGIT_THEME = {
     "1": { fill: "#fca5a5", hard: "#ef4444", text: "#991b1b" },
@@ -636,13 +654,13 @@ window.onerror = function (msg, url, line) {
   var hintDetailOpen = false;
   var hintSpecificOpen = false;
 
+  var selectedCellIdx = null;
   var selectedDigits = ["1"];
   var showAllNotes = false;
   var allNotesInMulti = false;
   var multiSelect = false;
   var activeSimDigit = "1";
   var definiteMode = false;
-  var pinMode = false;
   var definiteColorEnabled = true;
   var autoRemoveNotes = true;
   var activeDigit = "1";
@@ -652,7 +670,7 @@ window.onerror = function (msg, url, line) {
   var simBarEl = document.getElementById("simBar");
   var statusBannerEl = document.getElementById("statusBanner");
   var definiteModeBtn = document.getElementById("definiteModeBtn");
-  var pinModeBtn = document.getElementById("pinModeBtn");
+  var pinNotesBtn = document.getElementById("pinNotesBtn");
   var defColorBtn = document.getElementById("defColorBtn");
   var undoBtn = document.getElementById("undoBtn");
   var restoreBtn = document.getElementById("restoreBtn");
@@ -976,11 +994,54 @@ window.onerror = function (msg, url, line) {
     }
   }
 
+  function getCellNotesList(cellData) {
+    var list = [];
+    if (!cellData || !cellData.notes) return list;
+    for (var d = 1; d <= 9; d++) {
+      var dStr = String(d);
+      if (cellData.notes[dStr]) list.push(dStr);
+    }
+    return list;
+  }
+
+  function isCellPinned(cellData) {
+    var notesList = getCellNotesList(cellData);
+    if (notesList.length === 0 || !cellData.pinned) return false;
+    for (var i = 0; i < notesList.length; i++) {
+      if (cellData.pinned[notesList[i]]) return true;
+    }
+    return false;
+  }
+
+  function togglePinSelectedCell() {
+    if (selectedCellIdx === null) return;
+    var cellData = state[selectedCellIdx];
+    if (!cellData || cellData.definite) return;
+
+    var notesList = getCellNotesList(cellData);
+    if (notesList.length === 0) return;
+
+    pushHistory();
+    if (isCellPinned(cellData)) {
+      cellData.pinned = {};
+    } else {
+      cellData.pinned = {};
+      for (var i = 0; i < notesList.length; i++) {
+        cellData.pinned[notesList[i]] = true;
+      }
+    }
+
+    saveToStorage();
+    renderAll();
+  }
+
   function handleCellClick(idx) {
+    selectedCellIdx = idx;
     var cellData = state[idx];
 
     if (definiteMode) {
       if (startLocked && cellData.given) {
+        renderAll();
         return;
       }
       pushHistory();
@@ -1000,6 +1061,7 @@ window.onerror = function (msg, url, line) {
       }
     } else if (multiSelect) {
       if (cellData.definite) {
+        renderAll();
         return;
       }
       pushHistory();
@@ -1016,20 +1078,9 @@ window.onerror = function (msg, url, line) {
           removeDigitInPeers(idx, activeSimDigit);
         }
       }
-    } else if (pinMode) {
-      if (cellData.definite) {
-        return;
-      }
-      pushHistory();
-      if (cellData.pinned[activeDigit]) {
-        delete cellData.pinned[activeDigit];
-      } else {
-        cellData.pinned[activeDigit] = true;
-        cellData.notes[activeDigit] = "on";
-        cellData.marks[activeDigit] = true;
-      }
     } else {
       if (cellData.definite) {
+        renderAll();
         return;
       }
       pushHistory();
@@ -1042,6 +1093,10 @@ window.onerror = function (msg, url, line) {
       } else {
         cellData.marks[activeDigit] = true;
         cellData.notes[activeDigit] = "on";
+        // Als dit vakje al vastgezette potloodcijfers had, zet het nieuwe cijfer direct mee vast
+        if (isCellPinned(cellData)) {
+          cellData.pinned[activeDigit] = true;
+        }
       }
     }
 
@@ -1096,10 +1151,37 @@ window.onerror = function (msg, url, line) {
     return "linear-gradient(135deg, " + parts.join(", ") + ")";
   }
 
+  function updatePinButtonUI() {
+    if (selectedCellIdx === null) {
+      pinNotesBtn.disabled = true;
+      pinNotesBtn.textContent = "Vastzetten";
+      pinNotesBtn.className = "pin-action-btn";
+      return;
+    }
+
+    var cellData = state[selectedCellIdx];
+    var notesList = getCellNotesList(cellData);
+    if (!cellData || cellData.definite || notesList.length === 0) {
+      pinNotesBtn.disabled = true;
+      pinNotesBtn.textContent = "Vastzetten";
+      pinNotesBtn.className = "pin-action-btn";
+      return;
+    }
+
+    pinNotesBtn.disabled = false;
+    if (isCellPinned(cellData)) {
+      pinNotesBtn.textContent = "Losmaken";
+      pinNotesBtn.className = "pin-action-btn pinned-active";
+    } else {
+      pinNotesBtn.textContent = "Vastzetten";
+      pinNotesBtn.className = "pin-action-btn";
+    }
+  }
+
   function renderAll() {
     definiteModeBtn.className = "def-toggle-btn" + (definiteMode ? " active" : "");
-    pinModeBtn.className = "pin-toggle-btn" + (pinMode ? " active" : "");
     defColorBtn.className = "def-color-square-btn" + (definiteColorEnabled ? " active" : "");
+    updatePinButtonUI();
 
     var showSim = multiSelect;
     simBarEl.className = "sim-bar" + (showSim ? " visible" : "");
@@ -1127,6 +1209,7 @@ window.onerror = function (msg, url, line) {
     for (var i = 0; i < 81; i++) {
       var cellEl = cells[i];
       var cellData = state[i];
+      cellEl.className = "cell" + (selectedCellIdx === i ? " selected-cell" : "");
       cellEl.innerHTML = "";
       cellEl.style.background = getCellFillBackground(cellData);
 
@@ -1513,6 +1596,7 @@ window.onerror = function (msg, url, line) {
     startState = null;
     multiStartState = null;
     startLocked = false;
+    selectedCellIdx = null;
     hideStatus();
     saveToStorage();
     updateStartUI();
@@ -1522,14 +1606,11 @@ window.onerror = function (msg, url, line) {
   function bindControls() {
     definiteModeBtn.addEventListener("click", function () {
       definiteMode = !definiteMode;
-      if (definiteMode) pinMode = false;
       renderAll();
     });
 
-    pinModeBtn.addEventListener("click", function () {
-      pinMode = !pinMode;
-      if (pinMode) definiteMode = false;
-      renderAll();
+    pinNotesBtn.addEventListener("click", function () {
+      togglePinSelectedCell();
     });
 
     defColorBtn.addEventListener("click", function () {
