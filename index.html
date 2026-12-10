@@ -51,6 +51,29 @@ body {
   cursor: pointer;
 }
 
+#statusBanner.alert {
+  background: #fef2f2;
+  color: #991b1b;
+  border-color: #ef4444;
+}
+
+.alert-title {
+  font-weight: bold;
+  font-size: 13px;
+  color: #991b1b;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.alert-msg {
+  margin-top: 4px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: #7f1d1d;
+}
+
 .hint-top {
   display: flex;
   align-items: center;
@@ -662,6 +685,7 @@ window.onerror = function (msg, url, line) {
   var history = [];
   var snapshot = null;
   var currentHintData = null;
+  var currentAlertData = null;
   var hintDetailOpen = false;
   var hintSpecificOpen = false;
 
@@ -748,7 +772,29 @@ window.onerror = function (msg, url, line) {
     return "blok " + (Math.floor(b / 3) + 1) + "," + ((b % 3) + 1);
   }
 
-  function renderHintBanner() {
+  function renderBanner() {
+    if (currentAlertData) {
+      statusBannerEl.className = "alert";
+      statusBannerEl.style.display = "block";
+      statusBannerEl.innerHTML =
+        '<div class="alert-title">' +
+          '<span>Let op: ' + currentAlertData.title + '</span>' +
+          '<button type="button" id="closeAlertBtn" class="hint-sub-btn">Sluiten</button>' +
+        '</div>' +
+        '<div class="alert-msg">' + currentAlertData.message + '</div>';
+
+      var closeAlertBtn = document.getElementById("closeAlertBtn");
+      if (closeAlertBtn) {
+        closeAlertBtn.addEventListener("click", function (e) {
+          e.stopPropagation();
+          currentAlertData = null;
+          renderBanner();
+        });
+      }
+      return;
+    }
+
+    statusBannerEl.className = "";
     if (!currentHintData) {
       statusBannerEl.style.display = "none";
       statusBannerEl.innerHTML = "";
@@ -804,9 +850,130 @@ window.onerror = function (msg, url, line) {
 
   function hideStatus() {
     currentHintData = null;
+    currentAlertData = null;
     hintDetailOpen = false;
     hintSpecificOpen = false;
-    renderHintBanner();
+    renderBanner();
+  }
+
+  function solveBoard(boardDigits, requiredIdx, requiredDigit) {
+    var grid = [];
+    for (var i = 0; i < 81; i++) {
+      var raw = i === requiredIdx ? requiredDigit : boardDigits[i];
+      grid.push(raw ? Number(raw) : 0);
+    }
+
+    for (var a = 0; a < 81; a++) {
+      if (grid[a] === 0) continue;
+      for (var b = a + 1; b < 81; b++) {
+        if (grid[b] !== grid[a]) continue;
+        var r1 = Math.floor(a / 9), c1 = a % 9;
+        var r2 = Math.floor(b / 9), c2 = b % 9;
+        var sameBox = Math.floor(r1 / 3) === Math.floor(r2 / 3) && Math.floor(c1 / 3) === Math.floor(c2 / 3);
+        if (r1 === r2 || c1 === c2 || sameBox) {
+          return null;
+        }
+      }
+    }
+
+    function canPlace(pos, val) {
+      var r = Math.floor(pos / 9);
+      var c = pos % 9;
+      var br = Math.floor(r / 3) * 3;
+      var bc = Math.floor(c / 3) * 3;
+      for (var k = 0; k < 9; k++) {
+        if (grid[r * 9 + k] === val) return false;
+        if (grid[k * 9 + c] === val) return false;
+      }
+      for (var dr = 0; dr < 3; dr++) {
+        for (var dc = 0; dc < 3; dc++) {
+          if (grid[(br + dr) * 9 + (bc + dc)] === val) return false;
+        }
+      }
+      return true;
+    }
+
+    function backtrack() {
+      var bestPos = -1;
+      var bestOptions = null;
+
+      for (var pos = 0; pos < 81; pos++) {
+        if (grid[pos] !== 0) continue;
+        var opts = [];
+        for (var v = 1; v <= 9; v++) {
+          if (canPlace(pos, v)) opts.push(v);
+        }
+        if (opts.length === 0) return false;
+        if (!bestOptions || opts.length < bestOptions.length) {
+          bestPos = pos;
+          bestOptions = opts;
+          if (opts.length === 1) break;
+        }
+      }
+
+      if (bestPos === -1) return true;
+
+      for (var o = 0; o < bestOptions.length; o++) {
+        grid[bestPos] = bestOptions[o];
+        if (backtrack()) return true;
+        grid[bestPos] = 0;
+      }
+      return false;
+    }
+
+    if (!backtrack()) return null;
+    return grid.map(function (n) { return String(n); });
+  }
+
+  function getLockedStartDigits() {
+    if (!startLocked || !startState) return null;
+    var locked = [];
+    var hasGiven = false;
+    for (var i = 0; i < 81; i++) {
+      if (startState[i].given && startState[i].definite) {
+        hasGiven = true;
+        locked.push(startState[i].definite);
+      } else {
+        locked.push(null);
+      }
+    }
+    return hasGiven ? locked : null;
+  }
+
+  function validateDefinitePlacement(idx, dStr) {
+    var startDigits = getLockedStartDigits();
+    if (!startDigits) {
+      return { ok: true };
+    }
+
+    var solved = solveBoard(startDigits, null, null);
+    if (!solved) {
+      return { ok: true };
+    }
+
+    if (solved[idx] !== dStr) {
+      return {
+        ok: false,
+        title: "Cijfer " + dStr + " in " + cellLabel(idx) + " klopt niet in de definitieve oplossing",
+        message: "Volgens de vastgezette startcijfers hoort op " + cellLabel(idx) + " het cijfer " + solved[idx] + " te staan."
+      };
+    }
+
+    return { ok: true };
+  }
+
+  function showDefiniteAlert(alertObj, focusIdx) {
+    currentHintData = null;
+    hintDetailOpen = false;
+    hintSpecificOpen = false;
+    currentAlertData = {
+      title: alertObj.title,
+      message: alertObj.message
+    };
+    if (typeof focusIdx === "number") {
+      selectedCells = [focusIdx];
+    }
+    renderBanner();
   }
 
   function sanitizeGrid(rawArr) {
@@ -899,6 +1066,8 @@ window.onerror = function (msg, url, line) {
     if (history.length === 0) return;
     state = JSON.parse(history.pop());
     undoBtn.disabled = history.length === 0;
+    currentAlertData = null;
+    renderBanner();
     saveToStorage();
     renderAll();
   }
@@ -916,6 +1085,8 @@ window.onerror = function (msg, url, line) {
     if (!snapshot) return;
     pushHistory();
     state = JSON.parse(snapshot);
+    currentAlertData = null;
+    renderBanner();
     saveToStorage();
     renderAll();
   }
@@ -948,6 +1119,19 @@ window.onerror = function (msg, url, line) {
         }
       }
 
+      var invalidBulkIdx = null;
+      var invalidBulkCheck = null;
+      if (!allSameDef) {
+        for (var v = 0; v < editableDef.length; v++) {
+          var chk = validateDefinitePlacement(editableDef[v], dStr);
+          if (!chk.ok) {
+            invalidBulkIdx = editableDef[v];
+            invalidBulkCheck = chk;
+            break;
+          }
+        }
+      }
+
       pushHistory();
       for (var k = 0; k < editableDef.length; k++) {
         var cIdx = editableDef[k];
@@ -968,6 +1152,12 @@ window.onerror = function (msg, url, line) {
         }
       }
       saveToStorage();
+      if (invalidBulkCheck) {
+        showDefiniteAlert(invalidBulkCheck, invalidBulkIdx);
+      } else if (currentAlertData) {
+        currentAlertData = null;
+        renderBanner();
+      }
       return true;
     }
 
@@ -1216,6 +1406,8 @@ window.onerror = function (msg, url, line) {
     if (!cellData) return;
     if (startLocked && cellData.given) return;
 
+    var check = validateDefinitePlacement(idx, digitStr);
+
     pushHistory();
     cellData.definite = digitStr;
     cellData.given = false;
@@ -1228,6 +1420,13 @@ window.onerror = function (msg, url, line) {
     }
     saveToStorage();
     renderAll();
+
+    if (!check.ok) {
+      showDefiniteAlert(check, idx);
+    } else if (currentAlertData) {
+      currentAlertData = null;
+      renderBanner();
+    }
   }
 
   function getPinnableSelectedIndices() {
@@ -1280,20 +1479,17 @@ window.onerror = function (msg, url, line) {
         renderAll();
         return;
       }
-      pushHistory();
       if (cellData.definite === activeDigit) {
+        pushHistory();
         cellData.definite = null;
         cellData.given = false;
-      } else {
-        cellData.definite = activeDigit;
-        cellData.given = false;
-        cellData.notes = {};
-        cellData.pinned = {};
-        cellData.marks = {};
-        cellData.simDigit = null;
-        if (autoRemoveNotes) {
-          removeDigitInPeers(idx, activeDigit);
+        if (currentAlertData) {
+          currentAlertData = null;
+          renderBanner();
         }
+      } else {
+        commitDefiniteDigit(idx, activeDigit);
+        return;
       }
     } else if (multiSelect) {
       if (cellData.definite) {
@@ -2010,10 +2206,11 @@ window.onerror = function (msg, url, line) {
 
     document.getElementById("hintBtn").addEventListener("click", function () {
       var hintRes = findTechniqueHint();
+      currentAlertData = null;
       currentHintData = hintRes;
       hintDetailOpen = true;
       hintSpecificOpen = false;
-      renderHintBanner();
+      renderBanner();
     });
 
     document.getElementById("saveBtn").addEventListener("click", saveSnapshot);
