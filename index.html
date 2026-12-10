@@ -718,6 +718,17 @@ window.onerror = function (msg, url, line) {
     }
   }
 
+  function applyHintSelection() {
+    if (!currentHintData || !Array.isArray(currentHintData.selectIndices) || currentHintData.selectIndices.length === 0) {
+      return;
+    }
+    selectedCells = [];
+    for (var i = 0; i < currentHintData.selectIndices.length; i++) {
+      addToSelection(currentHintData.selectIndices[i]);
+    }
+    renderAll();
+  }
+
   function cellLabel(idx) {
     var r = Math.floor(idx / 9) + 1;
     var c = (idx % 9) + 1;
@@ -775,6 +786,9 @@ window.onerror = function (msg, url, line) {
           hintDetailOpen = true;
           if (hintDetailBox) hintDetailBox.className = "hint-detail open";
           if (toggleExplainBtn) toggleExplainBtn.textContent = "Verberg uitleg";
+        }
+        if (hintSpecificOpen) {
+          applyHintSelection();
         }
         if (hintSpecificBox) hintSpecificBox.className = "hint-specific" + (hintSpecificOpen ? " open" : "");
         specificHintBtn.textContent = hintSpecificOpen ? "Verberg specifiek" : "Specifiekere hint";
@@ -1665,7 +1679,8 @@ window.onerror = function (msg, url, line) {
         return {
           key: "Naked Single",
           title: "Naked Single",
-          specific: "Kijk naar " + cellLabel(i) + ": cijfer " + logicalCands[i][0] + " is de enige mogelijke kandidaat."
+          specific: "Kijk naar " + cellLabel(i) + ": cijfer " + logicalCands[i][0] + " is de enige mogelijke kandidaat.",
+          selectIndices: [i]
         };
       }
     }
@@ -1680,7 +1695,8 @@ window.onerror = function (msg, url, line) {
           return {
             key: "Hidden Single",
             title: "Hidden Single",
-            specific: "Kijk naar cijfer " + d + " in " + houseLabel(h) + ": dit cijfer kan alleen nog in " + cellLabel(pos[0]) + "."
+            specific: "Kijk naar cijfer " + d + " in " + houseLabel(h) + ": dit cijfer kan alleen nog in " + cellLabel(pos[0]) + ".",
+            selectIndices: [pos[0]]
           };
         }
       }
@@ -1699,21 +1715,35 @@ window.onerror = function (msg, url, line) {
         for (var i2 = i1 + 1; i2 < rowPairs.length; i2++) {
           if (rowPairs[i1].c1 === rowPairs[i2].c1 && rowPairs[i1].c2 === rowPairs[i2].c2) {
             var elimCells = [];
+            var elimIndices = [];
             for (var rCheck = 0; rCheck < 9; rCheck++) {
               if (rCheck !== rowPairs[i1].r && rCheck !== rowPairs[i2].r) {
                 var idxA = rCheck * 9 + rowPairs[i1].c1;
                 var idxB = rCheck * 9 + rowPairs[i1].c2;
-                if (cands[idxA].indexOf(xDigit) !== -1) elimCells.push(cellLabel(idxA));
-                if (cands[idxB].indexOf(xDigit) !== -1) elimCells.push(cellLabel(idxB));
+                if (cands[idxA].indexOf(xDigit) !== -1) {
+                  elimCells.push(cellLabel(idxA));
+                  elimIndices.push(idxA);
+                }
+                if (cands[idxB].indexOf(xDigit) !== -1) {
+                  elimCells.push(cellLabel(idxB));
+                  elimIndices.push(idxB);
+                }
               }
             }
             if (elimCells.length > 0) {
+              var xPatternIndices = [
+                rowPairs[i1].r * 9 + rowPairs[i1].c1,
+                rowPairs[i1].r * 9 + rowPairs[i1].c2,
+                rowPairs[i2].r * 9 + rowPairs[i2].c1,
+                rowPairs[i2].r * 9 + rowPairs[i2].c2
+              ];
               return {
                 key: "X-Wing",
                 title: "X-Wing",
                 specific: "Cijfer " + xDigit + " op rijen " + (rowPairs[i1].r + 1) + " en " + (rowPairs[i2].r + 1) +
                   " in kolommen " + (rowPairs[i1].c1 + 1) + " en " + (rowPairs[i1].c2 + 1) +
-                  " (wegstrepen in o.a. " + elimCells.slice(0, 4).join(", ") + ")."
+                  " (wegstrepen in o.a. " + elimCells.slice(0, 4).join(", ") + ").",
+                selectIndices: xPatternIndices.concat(elimIndices)
               };
             }
           }
@@ -1746,11 +1776,13 @@ window.onerror = function (msg, url, line) {
           }
           if (zCand) {
             var zElim = [];
+            var zElimIndices = [];
             for (var t = 0; t < 81; t++) {
               if (t !== piv && t !== wings[w1] && t !== wings[w2] &&
                   arePeers(t, wings[w1]) && arePeers(t, wings[w2]) &&
                   cands[t].indexOf(zCand) !== -1) {
                 zElim.push(cellLabel(t));
+                zElimIndices.push(t);
               }
             }
             if (zElim.length > 0) {
@@ -1758,7 +1790,8 @@ window.onerror = function (msg, url, line) {
                 key: "XY-Wing",
                 title: "XY-Wing",
                 specific: "Scharnier " + cellLabel(piv) + " met vleugels " + cellLabel(wings[w1]) + " en " + cellLabel(wings[w2]) +
-                  ": elimineer cijfer " + zCand + " in " + zElim.slice(0, 4).join(", ") + "."
+                  ": elimineer cijfer " + zCand + " in " + zElim.slice(0, 4).join(", ") + ".",
+                selectIndices: [piv, wings[w1], wings[w2]].concat(zElimIndices)
               };
             }
           }
@@ -1790,11 +1823,22 @@ window.onerror = function (msg, url, line) {
             if (unionCols.length === 3) {
               var activeR = [sRows[aIdx].r, sRows[bIdx2].r, sRows[cIdx2].r];
               var sElim = [];
+              var sElimIndices = [];
+              var sPatternIndices = [];
+              for (var ar = 0; ar < activeR.length; ar++) {
+                for (var ac = 0; ac < unionCols.length; ac++) {
+                  var pIdx = activeR[ar] * 9 + unionCols[ac];
+                  if (cands[pIdx].indexOf(sDigit) !== -1) sPatternIndices.push(pIdx);
+                }
+              }
               for (var checkR = 0; checkR < 9; checkR++) {
                 if (activeR.indexOf(checkR) === -1) {
                   for (var uc = 0; uc < 3; uc++) {
                     var sIdx = checkR * 9 + unionCols[uc];
-                    if (cands[sIdx].indexOf(sDigit) !== -1) sElim.push(cellLabel(sIdx));
+                    if (cands[sIdx].indexOf(sDigit) !== -1) {
+                      sElim.push(cellLabel(sIdx));
+                      sElimIndices.push(sIdx);
+                    }
                   }
                 }
               }
@@ -1804,7 +1848,8 @@ window.onerror = function (msg, url, line) {
                   title: "Swordfish",
                   specific: "Cijfer " + sDigit + " in rijen " + (activeR[0] + 1) + ", " + (activeR[1] + 1) + ", " + (activeR[2] + 1) +
                     " op kolommen " + (unionCols[0] + 1) + ", " + (unionCols[1] + 1) + ", " + (unionCols[2] + 1) +
-                    " (wegstrepen in o.a. " + sElim.slice(0, 4).join(", ") + ")."
+                    " (wegstrepen in o.a. " + sElim.slice(0, 4).join(", ") + ").",
+                  selectIndices: sPatternIndices.concat(sElimIndices)
                 };
               }
             }
@@ -1838,11 +1883,22 @@ window.onerror = function (msg, url, line) {
               if (jUnion.length === 4) {
                 var jActiveR = [jRows[j1].r, jRows[j2].r, jRows[j3].r, jRows[j4].r];
                 var jElim = [];
+                var jElimIndices = [];
+                var jPatternIndices = [];
+                for (var ar4 = 0; ar4 < jActiveR.length; ar4++) {
+                  for (var ac4 = 0; ac4 < jUnion.length; ac4++) {
+                    var pIdx4 = jActiveR[ar4] * 9 + jUnion[ac4];
+                    if (cands[pIdx4].indexOf(jDigit) !== -1) jPatternIndices.push(pIdx4);
+                  }
+                }
                 for (var jCheckR = 0; jCheckR < 9; jCheckR++) {
                   if (jActiveR.indexOf(jCheckR) === -1) {
                     for (var ju = 0; ju < 4; ju++) {
                       var jIdx = jCheckR * 9 + jUnion[ju];
-                      if (cands[jIdx].indexOf(jDigit) !== -1) jElim.push(cellLabel(jIdx));
+                      if (cands[jIdx].indexOf(jDigit) !== -1) {
+                        jElim.push(cellLabel(jIdx));
+                        jElimIndices.push(jIdx);
+                      }
                     }
                   }
                 }
@@ -1852,7 +1908,8 @@ window.onerror = function (msg, url, line) {
                     title: "Jellyfish",
                     specific: "Cijfer " + jDigit + " over vier rijen en vier kolommen (" +
                       jUnion.map(function (colNum) { return "K" + (colNum + 1); }).join(", ") +
-                      "); wegstrepen in o.a. " + jElim.slice(0, 4).join(", ") + "."
+                      "); wegstrepen in o.a. " + jElim.slice(0, 4).join(", ") + ".",
+                    selectIndices: jPatternIndices.concat(jElimIndices)
                   };
                 }
               }
@@ -1879,7 +1936,8 @@ window.onerror = function (msg, url, line) {
       specific: fewestCells.length > 0
         ? "Begin bij vakjes met de minste kandidaten (" + minLen + "): " +
           fewestCells.map(function (idxCell) { return cellLabel(idxCell) + " [" + logicalCands[idxCell].join(",") + "]"; }).join(", ") + "."
-        : "Controleer of er nog open vakjes zijn met kandidaten."
+        : "Controleer of er nog open vakjes zijn met kandidaten.",
+      selectIndices: fewestCells
     };
   }
 
