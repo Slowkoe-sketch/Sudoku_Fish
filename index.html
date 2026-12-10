@@ -658,7 +658,6 @@ window.onerror = function (msg, url, line) {
   var dragMoved = false;
   var dragStartIdx = null;
   var dragAdditive = false;
-  var wasAlreadySelectedBeforeDown = false;
 
   var selectedDigits = ["1"];
   var showAllNotes = false;
@@ -1341,7 +1340,6 @@ window.onerror = function (msg, url, line) {
           dragMoved = false;
           dragStartIdx = index;
           dragAdditive = Boolean(e.shiftKey || e.metaKey || e.ctrlKey);
-          wasAlreadySelectedBeforeDown = selectedCells.length === 1 && selectedCells[0] === index;
 
           if (!dragAdditive) {
             selectedCells = [index];
@@ -1352,12 +1350,15 @@ window.onerror = function (msg, url, line) {
         });
 
         cell.addEventListener("dblclick", function () {
-          if (!definiteMode) return;
-          var singlePinned = getSinglePinnedDigit(state[index]);
-          if (singlePinned) {
-            selectedCells = [index];
-            commitDefiniteDigit(index, singlePinned);
+          selectedCells = [index];
+          if (definiteMode) {
+            var singlePinned = getSinglePinnedDigit(state[index]);
+            if (singlePinned) {
+              commitDefiniteDigit(index, singlePinned);
+              return;
+            }
           }
+          applyCellAction(index);
         });
 
         gridEl.appendChild(cell);
@@ -1381,24 +1382,14 @@ window.onerror = function (msg, url, line) {
       if (!isDraggingSelect) return;
       var wasClick = !dragMoved && dragStartIdx !== null && !dragAdditive;
       var targetIdx = dragStartIdx;
-      var alreadySelected = wasAlreadySelectedBeforeDown;
       isDraggingSelect = false;
       dragMoved = false;
       dragStartIdx = null;
       dragAdditive = false;
-      wasAlreadySelectedBeforeDown = false;
 
       if (wasClick) {
         selectedCells = [targetIdx];
-        if (isCellPinned(state[targetIdx]) && !alreadySelected) {
-          renderAll();
-          return;
-        }
-        if (definiteMode && getSinglePinnedDigit(state[targetIdx])) {
-          renderAll();
-          return;
-        }
-        applyCellAction(targetIdx);
+        renderAll();
       }
     });
   }
