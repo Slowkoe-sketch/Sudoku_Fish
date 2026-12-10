@@ -954,8 +954,8 @@ window.onerror = function (msg, url, line) {
     if (solved[idx] !== dStr) {
       return {
         ok: false,
-        title: "Cijfer " + dStr + " in " + cellLabel(idx) + " klopt niet in de definitieve oplossing",
-        message: "Volgens de vastgezette startcijfers hoort op " + cellLabel(idx) + " het cijfer " + solved[idx] + " te staan."
+        title: "Cijfer " + dStr + " in " + cellLabel(idx) + " is fout",
+        message: "Dit cijfer op " + cellLabel(idx) + " klopt niet met de definitieve oplossing."
       };
     }
 
