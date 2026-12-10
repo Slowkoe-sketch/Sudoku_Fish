@@ -268,6 +268,12 @@ body {
   color: #ffffff;
 }
 
+.action-btn.active-green {
+  background: #16a34a;
+  border-color: #15803d;
+  color: #ffffff;
+}
+
 .icon-btn {
   width: 32px;
   padding: 0;
@@ -556,7 +562,7 @@ body {
     </div>
 
     <div class="action-row">
-      <button type="button" id="multiSelectBtn" class="action-btn">Meerdere: uit</button>
+      <button type="button" id="multiSelectBtn" class="action-btn">Meerdere</button>
       <button type="button" id="jellyfishBtn" class="action-btn icon-btn" title="Potloodmarges van actief cijfer in kleur, rest wit" aria-label="Potloodmarges van actief cijfer in kleur">🪼</button>
       <button type="button" id="undoBtn" class="action-btn icon-btn" title="Ongedaan maken" aria-label="Ongedaan maken" disabled>←</button>
     </div>
@@ -631,7 +637,7 @@ window.onerror = function (msg, url, line) {
     "XY-Wing": "Een scharniervakje met twee kandidaten (X, Y) ziet twee vleugelvakjes met (X, Z) en (Y, Z). Welke waarde het scharnier ook krijgt, één van de vleugels krijgt Z. Elk vakje dat beide vleugels ziet, kan Z dus niet bevatten.",
     "Swordfish": "De uitbreiding van X-Wing naar drie rijen en drie kolommen: een cijfer komt in drie rijen steeds binnen dezelfde drie kolommen voor. Alle overige kandidaten van dat cijfer in die drie kolommen kunnen vervallen.",
     "Jellyfish": "De uitbreiding naar vier rijen en vier kolommen: een cijfer komt in vier rijen steeds binnen dezelfde vier kolommen voor, waardoor dat cijfer elders in die vier kolommen kan worden weggestreept.",
-    "Geavanceerde keten / bifurcatie": "Er zijn geen directe patroon-eliminaties meer gevonden met de standaardregels. Zoek naar een Alternating Inference Chain (AIC), XY-Chain of test een aanname via Meerdere: aan."
+    "Geavanceerde keten / bifurcatie": "Er zijn geen directe patroon-eliminaties meer gevonden met de standaardregels. Zoek naar een Alternating Inference Chain (AIC), XY-Chain of test een aanname via Meerdere."
   };
 
   function createEmptyState() {
@@ -1487,6 +1493,8 @@ window.onerror = function (msg, url, line) {
   function renderAll() {
     definiteModeBtn.className = "def-toggle-btn" + (definiteMode ? " active" : "");
     defColorBtn.className = "def-color-square-btn" + (definiteColorEnabled ? " active" : "");
+    multiSelectBtn.className = "action-btn" + (multiSelect ? " active-green" : "");
+    multiSelectBtn.textContent = "Meerdere";
     jellyfishBtn.className = "action-btn icon-btn" + (jellyfishView ? " active-toggle" : "");
     updatePinButtonUI();
 
@@ -1993,8 +2001,6 @@ window.onerror = function (msg, url, line) {
         }
       }
       syncActiveSimDigit();
-      multiSelectBtn.className = "action-btn" + (multiSelect ? " active-toggle" : "");
-      multiSelectBtn.textContent = multiSelect ? "Meerdere: aan" : "Meerdere: uit";
       saveToStorage();
       renderAll();
     });
