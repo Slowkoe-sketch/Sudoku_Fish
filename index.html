@@ -252,6 +252,9 @@ body {
   background: #ffffff;
   color: #1e293b;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .action-btn:disabled {
@@ -263,6 +266,12 @@ body {
   background: #1e293b;
   border-color: #1e293b;
   color: #ffffff;
+}
+
+.icon-btn {
+  width: 32px;
+  padding: 0;
+  font-size: 15px;
 }
 
 .sim-bar {
@@ -548,7 +557,8 @@ body {
 
     <div class="action-row">
       <button type="button" id="multiSelectBtn" class="action-btn">Meerdere: uit</button>
-      <button type="button" id="undoBtn" class="action-btn" disabled>Undo</button>
+      <button type="button" id="jellyfishBtn" class="action-btn icon-btn" title="Potloodmarges van actief cijfer in kleur, rest wit" aria-label="Potloodmarges van actief cijfer in kleur">🪼</button>
+      <button type="button" id="undoBtn" class="action-btn icon-btn" title="Ongedaan maken" aria-label="Ongedaan maken" disabled>←</button>
     </div>
   </div>
 
@@ -659,6 +669,7 @@ window.onerror = function (msg, url, line) {
   var showAllNotes = false;
   var allNotesInMulti = false;
   var multiSelect = false;
+  var jellyfishView = false;
   var activeSimDigit = "1";
   var definiteMode = false;
   var definiteColorEnabled = true;
@@ -672,6 +683,7 @@ window.onerror = function (msg, url, line) {
   var definiteModeBtn = document.getElementById("definiteModeBtn");
   var pinNotesBtn = document.getElementById("pinNotesBtn");
   var defColorBtn = document.getElementById("defColorBtn");
+  var jellyfishBtn = document.getElementById("jellyfishBtn");
   var undoBtn = document.getElementById("undoBtn");
   var restoreBtn = document.getElementById("restoreBtn");
   var multiSelectBtn = document.getElementById("multiSelectBtn");
@@ -1041,6 +1053,7 @@ window.onerror = function (msg, url, line) {
   }
 
   function handleAllClick() {
+    jellyfishView = false;
     if (multiSelect) {
       showAllNotes = false;
       allNotesInMulti = !allNotesInMulti;
@@ -1391,6 +1404,15 @@ window.onerror = function (msg, url, line) {
   }
 
   function getCellFillBackground(cellData) {
+    if (jellyfishView) {
+      var hasPencilMarginForDigit = Boolean(
+        !cellData.definite &&
+        cellData.notes &&
+        cellData.notes[activeDigit] &&
+        DIGIT_THEME[activeDigit]
+      );
+      return hasPencilMarginForDigit ? DIGIT_THEME[activeDigit].fill : "#ffffff";
+    }
     if (multiSelect && cellData.simDigit && DIGIT_THEME[cellData.simDigit]) {
       return DIGIT_THEME[cellData.simDigit].hard;
     }
@@ -1451,6 +1473,7 @@ window.onerror = function (msg, url, line) {
   function renderAll() {
     definiteModeBtn.className = "def-toggle-btn" + (definiteMode ? " active" : "");
     defColorBtn.className = "def-color-square-btn" + (definiteColorEnabled ? " active" : "");
+    jellyfishBtn.className = "action-btn icon-btn" + (jellyfishView ? " active-toggle" : "");
     updatePinButtonUI();
 
     var showSim = multiSelect;
@@ -1459,7 +1482,7 @@ window.onerror = function (msg, url, line) {
       buildSimBar();
     }
 
-    var isAllActive = showAllNotes || (multiSelect && allNotesInMulti);
+    var isAllActive = !jellyfishView && (showAllNotes || (multiSelect && allNotesInMulti));
     var topBtns = document.querySelectorAll(".layer-btn");
     for (var b = 0; b < topBtns.length; b++) {
       var attr = topBtns[b].getAttribute("data-digit");
@@ -1885,6 +1908,11 @@ window.onerror = function (msg, url, line) {
 
     defColorBtn.addEventListener("click", function () {
       definiteColorEnabled = !definiteColorEnabled;
+      renderAll();
+    });
+
+    jellyfishBtn.addEventListener("click", function () {
+      jellyfishView = !jellyfishView;
       renderAll();
     });
 
