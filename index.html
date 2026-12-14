@@ -149,13 +149,17 @@ body {
 
 .hint-steps-bar {
   margin-top: 8px;
-  display: flex;
+  display: none;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   font-size: 11.5px;
   font-weight: bold;
   color: #0369a1;
+}
+
+.hint-steps-bar.open {
+  display: flex;
 }
 
 .toolbar {
@@ -865,7 +869,7 @@ window.onerror = function (msg, url, line) {
         '</div>' +
       '</div>' +
       (steps.length > 1
-        ? '<div class="hint-steps-bar">' +
+        ? '<div id="hintStepsBar" class="hint-steps-bar' + (hintSpecificOpen ? " open" : "") + '">' +
             '<span>Stap ' + (currentStepIndex + 1) + ' van ' + steps.length + (stepObj.label ? " · " + stepObj.label : "") + '</span>' +
             '<div class="hint-actions">' +
               '<button type="button" id="prevStepBtn" class="hint-sub-btn"' + (currentStepIndex === 0 ? " disabled" : "") + '>Vorige</button>' +
@@ -882,6 +886,7 @@ window.onerror = function (msg, url, line) {
     var nextStepBtn = document.getElementById("nextStepBtn");
     var hintDetailBox = document.getElementById("hintDetailBox");
     var hintSpecificBox = document.getElementById("hintSpecificBox");
+    var hintStepsBar = document.getElementById("hintStepsBar");
 
     if (toggleExplainBtn) {
       toggleExplainBtn.addEventListener("click", function (e) {
@@ -896,15 +901,11 @@ window.onerror = function (msg, url, line) {
       specificHintBtn.addEventListener("click", function (e) {
         e.stopPropagation();
         hintSpecificOpen = !hintSpecificOpen;
-        if (!hintDetailOpen && hintSpecificOpen) {
-          hintDetailOpen = true;
-          if (hintDetailBox) hintDetailBox.className = "hint-detail open";
-          if (toggleExplainBtn) toggleExplainBtn.textContent = "Verberg uitleg";
-        }
         if (hintSpecificOpen) {
           applyHintSelection();
         }
         if (hintSpecificBox) hintSpecificBox.className = "hint-specific" + (hintSpecificOpen ? " open" : "");
+        if (hintStepsBar) hintStepsBar.className = "hint-steps-bar" + (hintSpecificOpen ? " open" : "");
         specificHintBtn.textContent = hintSpecificOpen ? "Verberg stap" : "Toon stap";
       });
     }
@@ -2366,7 +2367,6 @@ window.onerror = function (msg, url, line) {
 
                 for (var rIdx = 0; rIdx < 2; rIdx++) {
                   var cellA = roofCells[rIdx];
-                  var cellB = roofCells[1 - rIdx];
                   var hPeerA = rIdx === 0 ? roofCells[1] : roofCells[0];
                   var vPeerA = (Math.floor(cellA / 9) === r1 ? r2 : r1) * 9 + (cellA % 9);
 
@@ -2931,10 +2931,9 @@ window.onerror = function (msg, url, line) {
       currentAlertData = null;
       currentHintData = hintRes;
       currentStepIndex = 0;
-      hintDetailOpen = true;
-      hintSpecificOpen = true;
+      hintDetailOpen = false;
+      hintSpecificOpen = false;
       renderBanner();
-      applyHintSelection();
     });
 
     document.getElementById("saveBtn").addEventListener("click", saveSnapshot);
