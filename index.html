@@ -92,6 +92,7 @@ body {
   display: flex;
   align-items: center;
   gap: 6px;
+  flex-wrap: wrap;
 }
 
 .hint-sub-btn {
@@ -103,6 +104,11 @@ body {
   background: #ffffff;
   color: #0369a1;
   cursor: pointer;
+}
+
+.hint-sub-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 
 .hint-sub-btn.primary {
@@ -133,11 +139,23 @@ body {
   font-size: 12px;
   font-weight: bold;
   color: #0c4a6e;
+  line-height: 1.45;
   display: none;
 }
 
 .hint-specific.open {
   display: block;
+}
+
+.hint-steps-bar {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  font-weight: bold;
+  color: #0369a1;
 }
 
 .toolbar {
@@ -656,11 +674,18 @@ window.onerror = function (msg, url, line) {
   var TECHNIQUE_EXPLANATIONS = {
     "Naked Single": "Een vakje heeft nog maar één mogelijke kandidaat over nadat alle cijfers in dezelfde rij, kolom en 3×3-blok zijn weggestreept. Dat cijfer moet daar dus komen.",
     "Hidden Single": "Binnen een rij, kolom of 3×3-blok kan een bepaald cijfer nog maar op één enkel vakje voorkomen, ook al staan er in dat vakje nog andere potloodcijfers.",
+    "Locked Candidates": "Een kandidaatcijfer binnen een blok ligt uitsluitend op één rij of kolom (Pointing), of een kandidaat in een rij/kolom ligt binnen één blok (Claiming). Daardoor vervalt dat cijfer elders in het gedeelde gebied.",
+    "Naked Pair": "Twee vakjes in dezelfde rij, kolom of blok hebben samen precies dezelfde twee kandidaten (A, B). Die twee cijfers moeten op deze twee vakjes komen en kunnen elders in dat gebied worden weggestreept.",
+    "Hidden Pair": "Twee kandidaten (A, B) komen binnen een rij, kolom of blok uitsluitend in dezelfde twee vakjes voor. Alle andere potloodcijfers in die twee vakjes mogen vervallen.",
+    "Naked Triple": "Drie vakjes in dezelfde rij, kolom of blok gebruiken samen hooguit drie kandidaten (A, B, C). Die drie cijfers zijn bezet door die drie vakjes en vervallen elders in dat gebied.",
     "X-Wing": "Een cijfer komt in twee rijen telkens alleen op dezelfde twee kolommen voor (of omgekeerd). Daardoor moet het cijfer op twee van die vier hoekpunten staan en kan het elders in die twee kolommen (of rijen) worden weggestreept.",
+    "Two-String-Kite": "Een sterke link voor een cijfer in een rij en een sterke link voor hetzelfde cijfer in een kolom zijn verbonden via een gezamenlijk 3×3-blok. Hierdoor kan het cijfer worden weggestreept in het vakje dat de andere twee uiteinden ziet.",
+    "W-Wing": "Twee vakjes met exact dezelfde twee kandidaten (X, Y) zijn verbonden via een sterke link van X. Welke kant het ook opvalt, Y moet op een van beide (X,Y)-vakjes komen; elk vakje dat beide ziet kan Y dus niet bevatten.",
+    "Hidden Unique Rectangle": "Een rechthoek van vier vakjes over twee rijen en twee kolommen in twee blokken met twee gedeelde kandidaten (A, B) en een sterke link op A voorkomt een dodelijk patroon (deadly pattern) door B te elimineren in het aangewezen vakje.",
     "XY-Wing": "Een scharniervakje met twee kandidaten (X, Y) ziet twee vleugelvakjes met (X, Z) en (Y, Z). Welke waarde het scharnier ook krijgt, één van de vleugels krijgt Z. Elk vakje dat beide vleugels ziet, kan Z dus niet bevatten.",
+    "XY-Chain": "Een keten van tweekandidaten-vakjes waarbij elk volgend vakje een gedeelde kandidaat doorgeeft via sterke/zwakke schakels. Als begin en eind hetzelfde cijfer delen, vervalt dat cijfer in vakjes die beide uiteinden zien.",
     "Swordfish": "De uitbreiding van X-Wing naar drie rijen en drie kolommen: een cijfer komt in drie rijen steeds binnen dezelfde drie kolommen voor. Alle overige kandidaten van dat cijfer in die drie kolommen kunnen vervallen.",
-    "Jellyfish": "De uitbreiding naar vier rijen en vier kolommen: een cijfer komt in vier rijen steeds binnen dezelfde vier kolommen voor, waardoor dat cijfer elders in die vier kolommen kan worden weggestreept.",
-    "Geavanceerde keten / bifurcatie": "Er zijn geen directe patroon-eliminaties meer gevonden met de standaardregels. Zoek naar een Alternating Inference Chain (AIC), XY-Chain of test een aanname via Meerdere."
+    "Jellyfish": "De uitbreiding naar vier rijen en vier kolommen: een cijfer komt in vier rijen steeds binnen dezelfde vier kolommen voor, waardoor dat cijfer elders in die vier kolommen kan worden weggestreept."
   };
 
   function createEmptyState() {
@@ -685,6 +710,7 @@ window.onerror = function (msg, url, line) {
   var history = [];
   var snapshot = null;
   var currentHintData = null;
+  var currentStepIndex = 0;
   var currentAlertData = null;
   var hintDetailOpen = false;
   var hintSpecificOpen = false;
@@ -748,13 +774,23 @@ window.onerror = function (msg, url, line) {
     }
   }
 
-  function applyHintSelection() {
-    if (!currentHintData || !Array.isArray(currentHintData.selectIndices) || currentHintData.selectIndices.length === 0) {
-      return;
+  function getActiveStepObj() {
+    if (!currentHintData || !Array.isArray(currentHintData.steps) || currentHintData.steps.length === 0) {
+      return null;
     }
+    var safeIdx = Math.max(0, Math.min(currentHintData.steps.length - 1, currentStepIndex));
+    return currentHintData.steps[safeIdx];
+  }
+
+  function applyHintSelection() {
+    var stepObj = getActiveStepObj();
+    var indices = stepObj && Array.isArray(stepObj.selectIndices) && stepObj.selectIndices.length > 0
+      ? stepObj.selectIndices
+      : (currentHintData && Array.isArray(currentHintData.selectIndices) ? currentHintData.selectIndices : []);
+    if (!indices || indices.length === 0) return;
     selectedCells = [];
-    for (var i = 0; i < currentHintData.selectIndices.length; i++) {
-      addToSelection(currentHintData.selectIndices[i]);
+    for (var i = 0; i < indices.length; i++) {
+      addToSelection(indices[i]);
     }
     renderAll();
   }
@@ -801,23 +837,42 @@ window.onerror = function (msg, url, line) {
       return;
     }
 
+    var steps = Array.isArray(currentHintData.steps) && currentHintData.steps.length > 0
+      ? currentHintData.steps
+      : [{ label: currentHintData.title, text: currentHintData.specific, selectIndices: currentHintData.selectIndices || [] }];
+
+    currentStepIndex = Math.max(0, Math.min(steps.length - 1, currentStepIndex));
+    var stepObj = steps[currentStepIndex];
     var baseKey = currentHintData.key;
-    var explanation = TECHNIQUE_EXPLANATIONS[baseKey] || TECHNIQUE_EXPLANATIONS["Geavanceerde keten / bifurcatie"];
+    var explanation = TECHNIQUE_EXPLANATIONS[baseKey] || "Bekijk de patronen en kandidaten in de aangegeven vakjes.";
+    var stepBadge = steps.length > 1 ? " (" + (currentStepIndex + 1) + "/" + steps.length + ")" : "";
+    var stepLine = (steps.length > 1 && stepObj.label ? "Stap " + (currentStepIndex + 1) + " – " + stepObj.label + ": " : "") + stepObj.text;
 
     statusBannerEl.style.display = "block";
     statusBannerEl.innerHTML =
       '<div class="hint-top">' +
-        '<span class="hint-title">Richting: ' + currentHintData.title + '</span>' +
+        '<span class="hint-title">Techniek: ' + currentHintData.title + stepBadge + '</span>' +
         '<div class="hint-actions">' +
           '<button type="button" id="toggleExplainBtn" class="hint-sub-btn">' + (hintDetailOpen ? "Verberg uitleg" : "Uitleg") + '</button>' +
-          '<button type="button" id="specificHintBtn" class="hint-sub-btn primary">' + (hintSpecificOpen ? "Verberg specifiek" : "Specifiekere hint") + '</button>' +
+          '<button type="button" id="specificHintBtn" class="hint-sub-btn primary">' + (hintSpecificOpen ? "Verberg stap" : "Toon stap") + '</button>' +
         '</div>' +
       '</div>' +
+      (steps.length > 1
+        ? '<div class="hint-steps-bar">' +
+            '<span>Stap ' + (currentStepIndex + 1) + ' van ' + steps.length + (stepObj.label ? " · " + stepObj.label : "") + '</span>' +
+            '<div class="hint-actions">' +
+              '<button type="button" id="prevStepBtn" class="hint-sub-btn"' + (currentStepIndex === 0 ? " disabled" : "") + '>Vorige</button>' +
+              '<button type="button" id="nextStepBtn" class="hint-sub-btn"' + (currentStepIndex === steps.length - 1 ? " disabled" : "") + '>Volgende</button>' +
+            '</div>' +
+          '</div>'
+        : '') +
       '<div id="hintDetailBox" class="hint-detail' + (hintDetailOpen ? " open" : "") + '">' + explanation + '</div>' +
-      '<div id="hintSpecificBox" class="hint-specific' + (hintSpecificOpen ? " open" : "") + '">' + currentHintData.specific + '</div>';
+      '<div id="hintSpecificBox" class="hint-specific' + (hintSpecificOpen ? " open" : "") + '">' + stepLine + '</div>';
 
     var toggleExplainBtn = document.getElementById("toggleExplainBtn");
     var specificHintBtn = document.getElementById("specificHintBtn");
+    var prevStepBtn = document.getElementById("prevStepBtn");
+    var nextStepBtn = document.getElementById("nextStepBtn");
     var hintDetailBox = document.getElementById("hintDetailBox");
     var hintSpecificBox = document.getElementById("hintSpecificBox");
 
@@ -843,13 +898,38 @@ window.onerror = function (msg, url, line) {
           applyHintSelection();
         }
         if (hintSpecificBox) hintSpecificBox.className = "hint-specific" + (hintSpecificOpen ? " open" : "");
-        specificHintBtn.textContent = hintSpecificOpen ? "Verberg specifiek" : "Specifiekere hint";
+        specificHintBtn.textContent = hintSpecificOpen ? "Verberg stap" : "Toon stap";
+      });
+    }
+
+    if (prevStepBtn) {
+      prevStepBtn.addEventListener("click", function (e) {
+        e.stopPropagation();
+        if (currentStepIndex > 0) {
+          currentStepIndex--;
+          hintSpecificOpen = true;
+          renderBanner();
+          applyHintSelection();
+        }
+      });
+    }
+
+    if (nextStepBtn) {
+      nextStepBtn.addEventListener("click", function (e) {
+        e.stopPropagation();
+        if (currentStepIndex < steps.length - 1) {
+          currentStepIndex++;
+          hintSpecificOpen = true;
+          renderBanner();
+          applyHintSelection();
+        }
       });
     }
   }
 
   function hideStatus() {
     currentHintData = null;
+    currentStepIndex = 0;
     currentAlertData = null;
     hintDetailOpen = false;
     hintSpecificOpen = false;
@@ -964,6 +1044,7 @@ window.onerror = function (msg, url, line) {
 
   function showDefiniteAlert(alertObj, focusIdx) {
     currentHintData = null;
+    currentStepIndex = 0;
     hintDetailOpen = false;
     hintSpecificOpen = false;
     currentAlertData = {
@@ -1787,6 +1868,10 @@ window.onerror = function (msg, url, line) {
     }
   }
 
+  function boxIndex(idx) {
+    return Math.floor(Math.floor(idx / 9) / 3) * 3 + Math.floor((idx % 9) / 3);
+  }
+
   function arePeers(a, b) {
     if (a === b) return false;
     var r1 = Math.floor(a / 9), c1 = a % 9;
@@ -1873,6 +1958,520 @@ window.onerror = function (msg, url, line) {
     return houses;
   }
 
+  function findNakedPairHint(cands, houses) {
+    for (var h = 0; h < houses.length; h++) {
+      var pairCells = [];
+      for (var i = 0; i < houses[h].length; i++) {
+        var idx = houses[h][i];
+        if (cands[idx].length === 2) pairCells.push(idx);
+      }
+      for (var a = 0; a < pairCells.length; a++) {
+        for (var b = a + 1; b < pairCells.length; b++) {
+          var i1 = pairCells[a], i2 = pairCells[b];
+          if (cands[i1][0] === cands[i2][0] && cands[i1][1] === cands[i2][1]) {
+            var d1 = cands[i1][0], d2 = cands[i1][1];
+            var elimIndices = [];
+            var elimDescs = [];
+            for (var k = 0; k < houses[h].length; k++) {
+              var other = houses[h][k];
+              if (other === i1 || other === i2) continue;
+              var removed = [];
+              if (cands[other].indexOf(d1) !== -1) removed.push(d1);
+              if (cands[other].indexOf(d2) !== -1) removed.push(d2);
+              if (removed.length > 0) {
+                elimIndices.push(other);
+                elimDescs.push(cellLabel(other) + " (" + removed.join(",") + ")");
+              }
+            }
+            if (elimIndices.length > 0) {
+              return {
+                key: "Naked Pair",
+                title: "Naked Pair",
+                specific: "Paar {" + d1 + "," + d2 + "} in " + cellLabel(i1) + " en " + cellLabel(i2) +
+                  " (" + houseLabel(h) + ") → elimineer in " + elimDescs.slice(0, 5).join(", ") + ".",
+                selectIndices: [i1, i2].concat(elimIndices),
+                steps: [
+                  {
+                    label: "Paar lokaliseren",
+                    text: "In " + houseLabel(h) + " staan de twee kandidaten {" + d1 + "," + d2 + "} uitsluitend in " + cellLabel(i1) + " en " + cellLabel(i2) + ".",
+                    selectIndices: [i1, i2]
+                  },
+                  {
+                    label: "Kandidaten wegstrepen",
+                    text: "Omdat " + d1 + " en " + d2 + " op deze twee vakjes moeten landen, kun je ze wegstrepen in " + elimDescs.join(", ") + ".",
+                    selectIndices: elimIndices
+                  }
+                ]
+              };
+            }
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  function findHiddenPairHint(cands, houses) {
+    for (var h = 0; h < houses.length; h++) {
+      var occ = {};
+      for (var d = 1; d <= 9; d++) occ[d] = [];
+      for (var i = 0; i < houses[h].length; i++) {
+        var idx = houses[h][i];
+        for (var k = 0; k < cands[idx].length; k++) {
+          occ[cands[idx][k]].push(idx);
+        }
+      }
+      for (var d1 = 1; d1 <= 9; d1++) {
+        if (occ[d1].length !== 2) continue;
+        for (var d2 = d1 + 1; d2 <= 9; d2++) {
+          if (occ[d2].length !== 2) continue;
+          if (occ[d1][0] === occ[d2][0] && occ[d1][1] === occ[d2][1]) {
+            var cA = occ[d1][0], cB = occ[d1][1];
+            var extraElims = [];
+            for (var x = 0; x < cands[cA].length; x++) {
+              if (cands[cA][x] !== d1 && cands[cA][x] !== d2) extraElims.push(cellLabel(cA) + ":" + cands[cA][x]);
+            }
+            for (var y = 0; y < cands[cB].length; y++) {
+              if (cands[cB][y] !== d1 && cands[cB][y] !== d2) extraElims.push(cellLabel(cB) + ":" + cands[cB][y]);
+            }
+            if (extraElims.length > 0) {
+              return {
+                key: "Hidden Pair",
+                title: "Hidden Pair",
+                specific: "Verborgen paar {" + d1 + "," + d2 + "} in " + cellLabel(cA) + " en " + cellLabel(cB) +
+                  " (" + houseLabel(h) + ") → vervalt overige kandidaten " + extraElims.slice(0, 6).join(", ") + ".",
+                selectIndices: [cA, cB],
+                steps: [
+                  {
+                    label: "Beperkte kandidaten",
+                    text: "In " + houseLabel(h) + " komen cijfers " + d1 + " en " + d2 + " alleen voor in " + cellLabel(cA) + " en " + cellLabel(cB) + ".",
+                    selectIndices: [cA, cB]
+                  },
+                  {
+                    label: "Overige notities schrappen",
+                    text: "In " + cellLabel(cA) + " en " + cellLabel(cB) + " blijven alleen " + d1 + " en " + d2 + " over; schrap " + extraElims.join(", ") + ".",
+                    selectIndices: [cA, cB]
+                  }
+                ]
+              };
+            }
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  function findLockedCandidatesHint(cands) {
+    for (var b = 0; b < 9; b++) {
+      var br = Math.floor(b / 3) * 3;
+      var bc = (b % 3) * 3;
+      var boxCells = [];
+      for (var dr = 0; dr < 3; dr++) {
+        for (var dc = 0; dc < 3; dc++) boxCells.push((br + dr) * 9 + (bc + dc));
+      }
+
+      for (var d = 1; d <= 9; d++) {
+        var matching = [];
+        for (var i = 0; i < boxCells.length; i++) {
+          if (cands[boxCells[i]].indexOf(d) !== -1) matching.push(boxCells[i]);
+        }
+        if (matching.length < 2) continue;
+
+        var sameRow = true;
+        var r0 = Math.floor(matching[0] / 9);
+        for (var m = 1; m < matching.length; m++) {
+          if (Math.floor(matching[m] / 9) !== r0) { sameRow = false; break; }
+        }
+        if (sameRow) {
+          var rowElims = [];
+          for (var c = 0; c < 9; c++) {
+            var rIdx = r0 * 9 + c;
+            if (boxIndex(rIdx) !== b && cands[rIdx].indexOf(d) !== -1) rowElims.push(rIdx);
+          }
+          if (rowElims.length > 0) {
+            return {
+              key: "Locked Candidates",
+              title: "Pointing Pair / Triple",
+              specific: "Cijfer " + d + " in blok " + (Math.floor(b / 3) + 1) + "," + ((b % 3) + 1) +
+                " zit op rij " + (r0 + 1) + " → elimineer " + d + " in " + rowElims.map(cellLabel).join(", ") + ".",
+              selectIndices: matching.concat(rowElims),
+              steps: [
+                {
+                  label: "Blok-rij uitlijning",
+                  text: "In blok " + (Math.floor(b / 3) + 1) + "," + ((b % 3) + 1) + " staat kandidaat " + d + " alleen in " + matching.map(cellLabel).join(" en ") + " (rij " + (r0 + 1) + ").",
+                  selectIndices: matching
+                },
+                {
+                  label: "Rest van de rij",
+                  text: "Omdat " + d + " op rij " + (r0 + 1) + " in dit blok moet komen, vervalt " + d + " in " + rowElims.map(cellLabel).join(", ") + ".",
+                  selectIndices: rowElims
+                }
+              ]
+            };
+          }
+        }
+
+        var sameCol = true;
+        var c0 = matching[0] % 9;
+        for (var m2 = 1; m2 < matching.length; m2++) {
+          if (matching[m2] % 9 !== c0) { sameCol = false; break; }
+        }
+        if (sameCol) {
+          var colElims = [];
+          for (var r = 0; r < 9; r++) {
+            var cIdx = r * 9 + c0;
+            if (boxIndex(cIdx) !== b && cands[cIdx].indexOf(d) !== -1) colElims.push(cIdx);
+          }
+          if (colElims.length > 0) {
+            return {
+              key: "Locked Candidates",
+              title: "Pointing Pair / Triple",
+              specific: "Cijfer " + d + " in blok " + (Math.floor(b / 3) + 1) + "," + ((b % 3) + 1) +
+                " zit op kolom " + (c0 + 1) + " → elimineer " + d + " in " + colElims.map(cellLabel).join(", ") + ".",
+              selectIndices: matching.concat(colElims),
+              steps: [
+                {
+                  label: "Blok-kolom uitlijning",
+                  text: "In blok " + (Math.floor(b / 3) + 1) + "," + ((b % 3) + 1) + " staat kandidaat " + d + " alleen in " + matching.map(cellLabel).join(" en ") + " (kolom " + (c0 + 1) + ").",
+                  selectIndices: matching
+                },
+                {
+                  label: "Rest van de kolom",
+                  text: "Omdat " + d + " op kolom " + (c0 + 1) + " in dit blok moet komen, vervalt " + d + " in " + colElims.map(cellLabel).join(", ") + ".",
+                  selectIndices: colElims
+                }
+              ]
+            };
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  function findTwoStringKiteHint(cands) {
+    for (var d = 1; d <= 9; d++) {
+      var strongRows = [];
+      for (var r = 0; r < 9; r++) {
+        var rPos = [];
+        for (var c = 0; c < 9; c++) {
+          if (cands[r * 9 + c].indexOf(d) !== -1) rPos.push(r * 9 + c);
+        }
+        if (rPos.length === 2) strongRows.push({ r: r, a: rPos[0], b: rPos[1] });
+      }
+
+      var strongCols = [];
+      for (var c2 = 0; c2 < 9; c2++) {
+        var cPos = [];
+        for (var r2 = 0; r2 < 9; r2++) {
+          if (cands[r2 * 9 + c2].indexOf(d) !== -1) cPos.push(r2 * 9 + c2);
+        }
+        if (cPos.length === 2) strongCols.push({ c: c2, a: cPos[0], b: cPos[1] });
+      }
+
+      for (var i = 0; i < strongRows.length; i++) {
+        var sr = strongRows[i];
+        var rowEnds = [sr.a, sr.b];
+        for (var j = 0; j < strongCols.length; j++) {
+          var sc = strongCols[j];
+          if (sc.c === (sr.a % 9) || sc.c === (sr.b % 9)) continue;
+          var colEnds = [sc.a, sc.b];
+
+          for (var re = 0; re < 2; re++) {
+            var rConnector = rowEnds[re];
+            var rOtherEnd = rowEnds[1 - re];
+            for (var ce = 0; ce < 2; ce++) {
+              var cConnector = colEnds[ce];
+              var cOtherEnd = colEnds[1 - ce];
+              if (boxIndex(rConnector) === boxIndex(cConnector) && rConnector !== cConnector) {
+                var targetIdx = Math.floor(cOtherEnd / 9) * 9 + (rOtherEnd % 9);
+                if (targetIdx !== rOtherEnd && targetIdx !== cOtherEnd && cands[targetIdx].indexOf(d) !== -1) {
+                  return {
+                    key: "Two-String-Kite",
+                    title: "Two-String-Kite",
+                    specific: "Cijfer " + d + ": rij " + (sr.r + 1) + " (" + cellLabel(sr.a) + "-" + cellLabel(sr.b) +
+                      ") en kolom " + (sc.c + 1) + " (" + cellLabel(sc.a) + "-" + cellLabel(sc.b) +
+                      ") via blok → elimineer " + d + " in " + cellLabel(targetIdx) + ".",
+                    selectIndices: [sr.a, sr.b, sc.a, sc.b, targetIdx],
+                    steps: [
+                      {
+                        label: "Sterke rij-link",
+                        text: "In rij " + (sr.r + 1) + " kan kandidaat " + d + " alleen in " + cellLabel(sr.a) + " of " + cellLabel(sr.b) + ".",
+                        selectIndices: [sr.a, sr.b]
+                      },
+                      {
+                        label: "Sterke kolom-link",
+                        text: "In kolom " + (sc.c + 1) + " kan kandidaat " + d + " alleen in " + cellLabel(sc.a) + " of " + cellLabel(sc.b) + ".",
+                        selectIndices: [sc.a, sc.b]
+                      },
+                      {
+                        label: "Koppeling in blok & eliminatie",
+                        text: "Koppelvakjes " + cellLabel(rConnector) + " en " + cellLabel(cConnector) + " delen blok " + (Math.floor(boxIndex(rConnector) / 3) + 1) + "," + ((boxIndex(rConnector) % 3) + 1) + ". Daardoor kan " + d + " niet in " + cellLabel(targetIdx) + ".",
+                        selectIndices: [rOtherEnd, cOtherEnd, targetIdx]
+                      }
+                    ]
+                  };
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  function findWWingHint(cands, houses) {
+    var biCells = [];
+    for (var i = 0; i < 81; i++) {
+      if (cands[i].length === 2) biCells.push(i);
+    }
+
+    for (var a = 0; a < biCells.length; a++) {
+      for (var b = a + 1; b < biCells.length; b++) {
+        var idx1 = biCells[a], idx2 = biCells[b];
+        if (arePeers(idx1, idx2)) continue;
+        if (cands[idx1][0] !== cands[idx2][0] || cands[idx1][1] !== cands[idx2][1]) continue;
+        var x = cands[idx1][0], y = cands[idx1][1];
+
+        var checkLinkDigits = [x, y];
+        for (var ld = 0; ld < checkLinkDigits.length; ld++) {
+          var linkD = checkLinkDigits[ld];
+          var wingD = linkD === x ? y : x;
+
+          for (var h = 0; h < houses.length; h++) {
+            var pos = [];
+            for (var k = 0; k < houses[h].length; k++) {
+              if (cands[houses[h][k]].indexOf(linkD) !== -1) pos.push(houses[h][k]);
+            }
+            if (pos.length !== 2) continue;
+            var u = pos[0], v = pos[1];
+            if (u === idx1 || u === idx2 || v === idx1 || v === idx2) continue;
+
+            var match1 = arePeers(idx1, u) && arePeers(idx2, v);
+            var match2 = arePeers(idx1, v) && arePeers(idx2, u);
+            if (!match1 && !match2) continue;
+
+            var elims = [];
+            for (var t = 0; t < 81; t++) {
+              if (t !== idx1 && t !== idx2 && arePeers(t, idx1) && arePeers(t, idx2) && cands[t].indexOf(wingD) !== -1) {
+                elims.push(t);
+              }
+            }
+            if (elims.length > 0) {
+              return {
+                key: "W-Wing",
+                title: "W-Wing",
+                specific: "Vleugels " + cellLabel(idx1) + " en " + cellLabel(idx2) + " {" + x + "," + y + "} met sterke link op " +
+                  linkD + " in " + houseLabel(h) + " (" + cellLabel(u) + "-" + cellLabel(v) + ") → elimineer " + wingD + " in " + elims.map(cellLabel).join(", ") + ".",
+                selectIndices: [idx1, idx2, u, v].concat(elims),
+                steps: [
+                  {
+                    label: "Twee gelijke tweekandidaten",
+                    text: "Vakjes " + cellLabel(idx1) + " en " + cellLabel(idx2) + " hebben beide kandidaten {" + x + "," + y + "}.",
+                    selectIndices: [idx1, idx2]
+                  },
+                  {
+                    label: "Sterke W-verbinding",
+                    text: "In " + houseLabel(h) + " is " + linkD + " beperkt tot " + cellLabel(u) + " en " + cellLabel(v) + ", wat beide vleugels verbindt.",
+                    selectIndices: [u, v]
+                  },
+                  {
+                    label: "Eliminatie van " + wingD,
+                    text: "Welke kant de keten opgaat, " + wingD + " komt op een van beide vleugels; schrap " + wingD + " uit gemeenschappelijke buur " + elims.map(cellLabel).join(", ") + ".",
+                    selectIndices: elims
+                  }
+                ]
+              };
+            }
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  function findHiddenUniqueRectangleHint(cands) {
+    for (var r1 = 0; r1 < 9; r1++) {
+      for (var r2 = r1 + 1; r2 < 9; r2++) {
+        for (var c1 = 0; c1 < 9; c1++) {
+          for (var c2 = c1 + 1; c2 < 9; c2++) {
+            var corners = [r1 * 9 + c1, r1 * 9 + c2, r2 * 9 + c1, r2 * 9 + c2];
+            var boxSet = [];
+            for (var k = 0; k < 4; k++) {
+              if (boxSet.indexOf(boxIndex(corners[k])) === -1) boxSet.push(boxIndex(corners[k]));
+            }
+            if (boxSet.length !== 2) continue;
+
+            for (var a = 1; a <= 9; a++) {
+              for (var b = a + 1; b <= 9; b++) {
+                var allHaveAB = true;
+                for (var i = 0; i < 4; i++) {
+                  if (cands[corners[i]].indexOf(a) === -1 || cands[corners[i]].indexOf(b) === -1) {
+                    allHaveAB = false;
+                    break;
+                  }
+                }
+                if (!allHaveAB) continue;
+
+                var floorCells = [];
+                var roofCells = [];
+                for (var j = 0; j < 4; j++) {
+                  if (cands[corners[j]].length === 2) floorCells.push(corners[j]);
+                  else roofCells.push(corners[j]);
+                }
+                if (floorCells.length !== 2 || roofCells.length !== 2) continue;
+
+                for (var rIdx = 0; rIdx < 2; rIdx++) {
+                  var cellA = roofCells[rIdx];
+                  var cellB = roofCells[1 - rIdx];
+                  var hPeerA = rIdx === 0 ? roofCells[1] : roofCells[0];
+                  var vPeerA = (Math.floor(cellA / 9) === r1 ? r2 : r1) * 9 + (cellA % 9);
+
+                  var aInColElsewhere = false;
+                  for (var rr = 0; rr < 9; rr++) {
+                    var idxInCol = rr * 9 + (cellA % 9);
+                    if (idxInCol !== cellA && idxInCol !== vPeerA && cands[idxInCol].indexOf(a) !== -1) {
+                      aInColElsewhere = true;
+                      break;
+                    }
+                  }
+                  if (!aInColElsewhere && cands[vPeerA].indexOf(a) !== -1) {
+                    if (cands[cellA].indexOf(b) !== -1) {
+                      return {
+                        key: "Hidden Unique Rectangle",
+                        title: "Hidden Unique Rectangle",
+                        specific: "Rechthoek " + corners.map(cellLabel).join("-") + " met {" + a + "," + b + "} en sterke link op " +
+                          a + " in kolom " + ((cellA % 9) + 1) + " (" + cellLabel(cellA) + "-" + cellLabel(vPeerA) + ") → elimineer " + b + " in " + cellLabel(cellA) + ".",
+                        selectIndices: corners.concat([cellA]),
+                        steps: [
+                          {
+                            label: "Rechthoek & vloer",
+                            text: "Vakjes " + corners.map(cellLabel).join(", ") + " vormen een rechthoek over twee blokken met vloer " + floorCells.map(cellLabel).join(" en ") + " {" + a + "," + b + "}.",
+                            selectIndices: corners
+                          },
+                          {
+                            label: "Sterke link op " + a,
+                            text: "In kolom " + ((cellA % 9) + 1) + " is " + a + " beperkt tot " + cellLabel(cellA) + " en " + cellLabel(vPeerA) + ".",
+                            selectIndices: [cellA, vPeerA]
+                          },
+                          {
+                            label: "Voorkom dodelijk patroon",
+                            text: "Als " + b + " in " + cellLabel(cellA) + " staat, ontstaat een dodelijk {" + a + "," + b + "}-patroon; schrap " + b + " uit " + cellLabel(cellA) + " (en vergelijk met dakpartner " + cellLabel(hPeerA) + ").",
+                            selectIndices: [cellA, hPeerA]
+                          }
+                        ]
+                      };
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  function findXYChainHint(cands) {
+    var biCells = [];
+    for (var i = 0; i < 81; i++) {
+      if (cands[i].length === 2) biCells.push(i);
+    }
+
+    function dfs(currentIdx, exitDigit, startIdx, startDigit, path, usedMask) {
+      if (path.length >= 4) {
+        var elims = [];
+        for (var t = 0; t < 81; t++) {
+          if (t !== startIdx && t !== currentIdx && arePeers(t, startIdx) && arePeers(t, currentIdx) &&
+              cands[t].indexOf(startDigit) !== -1) {
+            elims.push(t);
+          }
+        }
+        if (elims.length > 0) {
+          return { path: path.slice(), elimDigit: startDigit, elims: elims };
+        }
+      }
+      if (path.length >= 7) return null;
+
+      for (var n = 0; n < biCells.length; n++) {
+        var nextIdx = biCells[n];
+        if (usedMask[nextIdx]) continue;
+        if (!arePeers(currentIdx, nextIdx)) continue;
+        var pair = cands[nextIdx];
+        if (pair[0] === exitDigit) {
+          usedMask[nextIdx] = true;
+          path.push({ idx: nextIdx, enter: exitDigit, exit: pair[1] });
+          var found = dfs(nextIdx, pair[1], startIdx, startDigit, path, usedMask);
+          if (found) return found;
+          path.pop();
+          usedMask[nextIdx] = false;
+        } else if (pair[1] === exitDigit) {
+          usedMask[nextIdx] = true;
+          path.push({ idx: nextIdx, enter: exitDigit, exit: pair[0] });
+          var found2 = dfs(nextIdx, pair[0], startIdx, startDigit, path, usedMask);
+          if (found2) return found2;
+          path.pop();
+          usedMask[nextIdx] = false;
+        }
+      }
+      return null;
+    }
+
+    for (var s = 0; s < biCells.length; s++) {
+      var sIdx = biCells[s];
+      var sPair = cands[sIdx];
+      for (var dIdx = 0; dIdx < 2; dIdx++) {
+        var startD = sPair[dIdx];
+        var initialExitD = sPair[1 - dIdx];
+        var used = {};
+        used[sIdx] = true;
+        var res = dfs(
+          sIdx,
+          initialExitD,
+          sIdx,
+          startD,
+          [{ idx: sIdx, enter: null, exit: initialExitD }],
+          used
+        );
+        if (res) {
+          var chainIndices = res.path.map(function (step) { return step.idx; });
+          var chainLabels = res.path.map(function (step) {
+            return cellLabel(step.idx) + "[" + cands[step.idx].join(",") + "]";
+          });
+          var lastStep = res.path[res.path.length - 1];
+          return {
+            key: "XY-Chain",
+            title: "XY-Chain",
+            specific: "Keten " + chainLabels.join(" → ") + " voor cijfer " + res.elimDigit +
+              " → elimineer " + res.elimDigit + " in " + res.elims.map(cellLabel).join(", ") + ".",
+            selectIndices: chainIndices.concat(res.elims),
+            steps: [
+              {
+                label: "Start van de keten",
+                text: "Begin bij " + cellLabel(sIdx) + " [" + sPair.join(",") + "] met aanname dat " + res.elimDigit + " hier NIET staat (dus " + initialExitD + " wel).",
+                selectIndices: [sIdx]
+              },
+              {
+                label: "Keten doorlopen (" + res.path.length + " vakjes)",
+                text: "Volg de schakels: " + chainLabels.join(" → ") + ".",
+                selectIndices: chainIndices
+              },
+              {
+                label: "Eliminatie van " + res.elimDigit,
+                text: "Omdat begin (" + cellLabel(sIdx) + ") en eind (" + cellLabel(lastStep.idx) + ") verbonden zijn via " + res.elimDigit + ", vervalt " + res.elimDigit + " in " + res.elims.map(cellLabel).join(", ") + ".",
+                selectIndices: res.elims
+              }
+            ]
+          };
+        }
+      }
+    }
+    return null;
+  }
+
   function findTechniqueHint() {
     var logicalCands = getLogicalCandidates();
     var cands = getNoteAwareCandidates();
@@ -1884,7 +2483,14 @@ window.onerror = function (msg, url, line) {
           key: "Naked Single",
           title: "Naked Single",
           specific: "Kijk naar " + cellLabel(i) + ": cijfer " + logicalCands[i][0] + " is de enige mogelijke kandidaat.",
-          selectIndices: [i]
+          selectIndices: [i],
+          steps: [
+            {
+              label: "Vakje inspecteren",
+              text: "In " + cellLabel(i) + " zijn alle andere cijfers uitgesloten door rij, kolom en blok; het enige overgebleven cijfer is " + logicalCands[i][0] + ".",
+              selectIndices: [i]
+            }
+          ]
         };
       }
     }
@@ -1900,11 +2506,36 @@ window.onerror = function (msg, url, line) {
             key: "Hidden Single",
             title: "Hidden Single",
             specific: "Kijk naar cijfer " + d + " in " + houseLabel(h) + ": dit cijfer kan alleen nog in " + cellLabel(pos[0]) + ".",
-            selectIndices: [pos[0]]
+            selectIndices: [pos[0]],
+            steps: [
+              {
+                label: "Gebied controleren",
+                text: "In " + houseLabel(h) + " kan cijfer " + d + " nergens anders meer staan dan in " + cellLabel(pos[0]) + ".",
+                selectIndices: [pos[0]]
+              }
+            ]
           };
         }
       }
     }
+
+    var lockedHint = findLockedCandidatesHint(cands);
+    if (lockedHint) return lockedHint;
+
+    var nakedPairHint = findNakedPairHint(cands, houses);
+    if (nakedPairHint) return nakedPairHint;
+
+    var hiddenPairHint = findHiddenPairHint(cands, houses);
+    if (hiddenPairHint) return hiddenPairHint;
+
+    var kiteHint = findTwoStringKiteHint(cands);
+    if (kiteHint) return kiteHint;
+
+    var wWingHint = findWWingHint(cands, houses);
+    if (wWingHint) return wWingHint;
+
+    var hiddenUrHint = findHiddenUniqueRectangleHint(cands);
+    if (hiddenUrHint) return hiddenUrHint;
 
     for (var xDigit = 1; xDigit <= 9; xDigit++) {
       var rowPairs = [];
@@ -1946,8 +2577,20 @@ window.onerror = function (msg, url, line) {
                 title: "X-Wing",
                 specific: "Cijfer " + xDigit + " op rijen " + (rowPairs[i1].r + 1) + " en " + (rowPairs[i2].r + 1) +
                   " in kolommen " + (rowPairs[i1].c1 + 1) + " en " + (rowPairs[i1].c2 + 1) +
-                  " (wegstrepen in o.a. " + elimCells.slice(0, 4).join(", ") + ").",
-                selectIndices: xPatternIndices.concat(elimIndices)
+                  " → elimineer in " + elimCells.join(", ") + ".",
+                selectIndices: xPatternIndices.concat(elimIndices),
+                steps: [
+                  {
+                    label: "Vier hoekpunten",
+                    text: "Cijfer " + xDigit + " op rijen " + (rowPairs[i1].r + 1) + " en " + (rowPairs[i2].r + 1) + " staat alleen op kolommen " + (rowPairs[i1].c1 + 1) + " en " + (rowPairs[i1].c2 + 1) + ".",
+                    selectIndices: xPatternIndices
+                  },
+                  {
+                    label: "Kolommen opschonen",
+                    text: "Streep " + xDigit + " weg in de overige vakjes van kolommen " + (rowPairs[i1].c1 + 1) + " en " + (rowPairs[i1].c2 + 1) + ": " + elimCells.join(", ") + ".",
+                    selectIndices: elimIndices
+                  }
+                ]
               };
             }
           }
@@ -1993,15 +2636,30 @@ window.onerror = function (msg, url, line) {
               return {
                 key: "XY-Wing",
                 title: "XY-Wing",
-                specific: "Scharnier " + cellLabel(piv) + " met vleugels " + cellLabel(wings[w1]) + " en " + cellLabel(wings[w2]) +
-                  ": elimineer cijfer " + zCand + " in " + zElim.slice(0, 4).join(", ") + ".",
-                selectIndices: [piv, wings[w1], wings[w2]].concat(zElimIndices)
+                specific: "Scharnier " + cellLabel(piv) + " {" + pX + "," + pY + "} met vleugels " + cellLabel(wings[w1]) + " en " + cellLabel(wings[w2]) +
+                  " → elimineer " + zCand + " in " + zElim.join(", ") + ".",
+                selectIndices: [piv, wings[w1], wings[w2]].concat(zElimIndices),
+                steps: [
+                  {
+                    label: "Scharnier & vleugels",
+                    text: "Scharnier " + cellLabel(piv) + " [" + pX + "," + pY + "] ziet vleugels " + cellLabel(wings[w1]) + " [" + a1.join(",") + "] en " + cellLabel(wings[w2]) + " [" + a2.join(",") + "].",
+                    selectIndices: [piv, wings[w1], wings[w2]]
+                  },
+                  {
+                    label: "Eliminatie van " + zCand,
+                    text: "Welke keuze het scharnier ook maakt, " + zCand + " komt op een vleugel; schrap " + zCand + " in " + zElim.join(", ") + ".",
+                    selectIndices: zElimIndices
+                  }
+                ]
               };
             }
           }
         }
       }
     }
+
+    var xyChainHint = findXYChainHint(cands);
+    if (xyChainHint) return xyChainHint;
 
     for (var sDigit = 1; sDigit <= 9; sDigit++) {
       var sRows = [];
@@ -2052,8 +2710,20 @@ window.onerror = function (msg, url, line) {
                   title: "Swordfish",
                   specific: "Cijfer " + sDigit + " in rijen " + (activeR[0] + 1) + ", " + (activeR[1] + 1) + ", " + (activeR[2] + 1) +
                     " op kolommen " + (unionCols[0] + 1) + ", " + (unionCols[1] + 1) + ", " + (unionCols[2] + 1) +
-                    " (wegstrepen in o.a. " + sElim.slice(0, 4).join(", ") + ").",
-                  selectIndices: sPatternIndices.concat(sElimIndices)
+                    " → elimineer in " + sElim.join(", ") + ".",
+                  selectIndices: sPatternIndices.concat(sElimIndices),
+                  steps: [
+                    {
+                      label: "Drie rijen & kolommen",
+                      text: "Cijfer " + sDigit + " op rijen " + (activeR[0] + 1) + ", " + (activeR[1] + 1) + ", " + (activeR[2] + 1) + " blijft binnen kolommen " + (unionCols[0] + 1) + ", " + (unionCols[1] + 1) + ", " + (unionCols[2] + 1) + ".",
+                      selectIndices: sPatternIndices
+                    },
+                    {
+                      label: "Eliminatie in kolommen",
+                      text: "Streep " + sDigit + " weg in " + sElim.join(", ") + ".",
+                      selectIndices: sElimIndices
+                    }
+                  ]
                 };
               }
             }
@@ -2112,8 +2782,20 @@ window.onerror = function (msg, url, line) {
                     title: "Jellyfish",
                     specific: "Cijfer " + jDigit + " over vier rijen en vier kolommen (" +
                       jUnion.map(function (colNum) { return "K" + (colNum + 1); }).join(", ") +
-                      "); wegstrepen in o.a. " + jElim.slice(0, 4).join(", ") + ".",
-                    selectIndices: jPatternIndices.concat(jElimIndices)
+                      ") → elimineer in " + jElim.join(", ") + ".",
+                    selectIndices: jPatternIndices.concat(jElimIndices),
+                    steps: [
+                      {
+                        label: "Vier rijen & kolommen",
+                        text: "Cijfer " + jDigit + " op rijen " + jActiveR.map(function (rn) { return rn + 1; }).join(", ") + " ligt binnen kolommen " + jUnion.map(function (cn) { return cn + 1; }).join(", ") + ".",
+                        selectIndices: jPatternIndices
+                      },
+                      {
+                        label: "Eliminatie in kolommen",
+                        text: "Streep " + jDigit + " weg in " + jElim.join(", ") + ".",
+                        selectIndices: jElimIndices
+                      }
+                    ]
                   };
                 }
               }
@@ -2123,25 +2805,18 @@ window.onerror = function (msg, url, line) {
       }
     }
 
-    var fewestCells = [];
-    var minLen = 99;
-    for (var m = 0; m < 81; m++) {
-      if (logicalCands[m].length >= 2 && logicalCands[m].length < minLen) {
-        minLen = logicalCands[m].length;
-        fewestCells = [m];
-      } else if (logicalCands[m].length === minLen && fewestCells.length < 4) {
-        fewestCells.push(m);
-      }
-    }
-
     return {
-      key: "Geavanceerde keten / bifurcatie",
-      title: "Geavanceerde keten / bifurcatie (bijv. AIC, XY-Chain of aanname testen)",
-      specific: fewestCells.length > 0
-        ? "Begin bij vakjes met de minste kandidaten (" + minLen + "): " +
-          fewestCells.map(function (idxCell) { return cellLabel(idxCell) + " [" + logicalCands[idxCell].join(",") + "]"; }).join(", ") + "."
-        : "Controleer of er nog open vakjes zijn met kandidaten.",
-      selectIndices: fewestCells
+      key: "Naked Pair",
+      title: "Geen directe eliminatie gevonden",
+      specific: "Vul eerst potloodkandidaten in de open vakjes in (of gebruik 'Alles') zodat patronen zoals Naked/Hidden Pairs, Two-String-Kite, W-Wing, Hidden UR en XY-Chain exact berekend kunnen worden.",
+      selectIndices: [],
+      steps: [
+        {
+          label: "Kandidaten controleren",
+          text: "Controleer of in de open vakjes de potloodcijfers zijn ingevuld; op basis daarvan worden de patroonstappen opgebouwd.",
+          selectIndices: []
+        }
+      ]
     };
   }
 
@@ -2208,9 +2883,11 @@ window.onerror = function (msg, url, line) {
       var hintRes = findTechniqueHint();
       currentAlertData = null;
       currentHintData = hintRes;
+      currentStepIndex = 0;
       hintDetailOpen = true;
-      hintSpecificOpen = false;
+      hintSpecificOpen = true;
       renderBanner();
+      applyHintSelection();
     });
 
     document.getElementById("saveBtn").addEventListener("click", saveSnapshot);
