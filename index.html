@@ -521,7 +521,10 @@ body {
 .btn-restore { background: #3b82f6; color: #ffffff; }
 .btn-restore:disabled { background: #94a3b8; opacity: 0.5; cursor: default; }
 .btn-hint { background: #7c3aed; color: #ffffff; }
-.btn-clear-sim { background: #fef3c7; color: #92400e; }
+.btn-start-sim { background: #d97706; color: #ffffff; }
+.btn-start-sim.active { background: #0f766e; color: #ffffff; }
+.btn-clear-sim { display: none; background: #fef3c7; color: #92400e; }
+.btn-clear-sim.visible { display: inline-block; }
 .btn-clear-layer { background: #e2e8f0; color: #1e293b; }
 .btn-clear-all { background: #fee2e2; color: #b91c1c; }
 
@@ -632,6 +635,7 @@ body {
   <button type="button" id="saveBtn" class="btn-bottom btn-save">Punt opslaan</button>
   <button type="button" id="restoreBtn" class="btn-bottom btn-restore" disabled>Herstel punt</button>
   <button type="button" id="hintBtn" class="btn-bottom btn-hint">Hint: Techniek</button>
+  <button type="button" id="startSimBtn" class="btn-bottom btn-start-sim">Simulatie starten</button>
   <button type="button" id="clearSimBtn" class="btn-bottom btn-clear-sim">Simulatie wissen</button>
   <button type="button" id="clearLayerBtn" class="btn-bottom btn-clear-layer">Markering wissen</button>
   <button type="button" id="clearAllBtn" class="btn-bottom btn-clear-all">Alles wissen</button>
@@ -706,6 +710,7 @@ window.onerror = function (msg, url, line) {
   var state = createEmptyState();
   var startState = null;
   var multiStartState = null;
+  var simulationActive = false;
   var startLocked = false;
   var history = [];
   var snapshot = null;
@@ -744,6 +749,8 @@ window.onerror = function (msg, url, line) {
   var restoreBtn = document.getElementById("restoreBtn");
   var multiSelectBtn = document.getElementById("multiSelectBtn");
   var startToggleBtn = document.getElementById("startToggleBtn");
+  var startSimBtn = document.getElementById("startSimBtn");
+  var clearSimBtn = document.getElementById("clearSimBtn");
   var confirmModalEl = document.getElementById("confirmModal");
   var confirmCancelBtn = document.getElementById("confirmCancelBtn");
   var confirmOkBtn = document.getElementById("confirmOkBtn");
@@ -1020,7 +1027,35 @@ window.onerror = function (msg, url, line) {
     return hasGiven ? locked : null;
   }
 
+  function isSimulatingNow() {
+    return Boolean(simulationActive || multiSelect);
+  }
+
+  function beginSimulationMode() {
+    if (!simulationActive) {
+      multiStartState = JSON.parse(JSON.stringify(state));
+      simulationActive = true;
+      currentAlertData = null;
+      renderBanner();
+    }
+  }
+
+  function updateSimulationButtonsUI() {
+    var hasSim = Boolean(simulationActive || multiStartState);
+    if (startSimBtn) {
+      startSimBtn.className = "btn-bottom btn-start-sim" + (isSimulatingNow() ? " active" : "");
+      startSimBtn.textContent = isSimulatingNow() ? "Simulatie actief" : "Simulatie starten";
+    }
+    if (clearSimBtn) {
+      clearSimBtn.className = "btn-bottom btn-clear-sim" + (hasSim ? " visible" : "");
+    }
+  }
+
   function validateDefinitePlacement(idx, dStr) {
+    if (isSimulatingNow()) {
+      return { ok: true };
+    }
+
     var startDigits = getLockedStartDigits();
     if (!startDigits) {
       return { ok: true };
@@ -1043,6 +1078,7 @@ window.onerror = function (msg, url, line) {
   }
 
   function showDefiniteAlert(alertObj, focusIdx) {
+    if (isSimulatingNow()) return;
     currentHintData = null;
     currentStepIndex = 0;
     hintDetailOpen = false;
@@ -1086,6 +1122,7 @@ window.onerror = function (msg, url, line) {
       if (loadedStart) startState = loadedStart;
       var loadedMultiStart = sanitizeGrid(parsed.multiStartState);
       if (loadedMultiStart) multiStartState = loadedMultiStart;
+      simulationActive = Boolean(parsed.simulationActive && multiStartState);
       startLocked = Boolean(parsed.startLocked && startState);
     } catch (e) {}
   }
@@ -1096,6 +1133,7 @@ window.onerror = function (msg, url, line) {
         state: state,
         startState: startState,
         multiStartState: multiStartState,
+        simulationActive: simulationActive,
         startLocked: startLocked
       }));
     } catch (e) {}
@@ -1130,6 +1168,8 @@ window.onerror = function (msg, url, line) {
     } else if (startState) {
       pushHistory();
       state = JSON.parse(JSON.stringify(startState));
+      simulationActive = false;
+      multiStartState = null;
       hideStatus();
       saveToStorage();
       updateStartUI();
@@ -1202,7 +1242,7 @@ window.onerror = function (msg, url, line) {
 
       var invalidBulkIdx = null;
       var invalidBulkCheck = null;
-      if (!allSameDef) {
+      if (!allSameDef && !isSimulatingNow()) {
         for (var v = 0; v < editableDef.length; v++) {
           var chk = validateDefinitePlacement(editableDef[v], dStr);
           if (!chk.ok) {
@@ -1233,7 +1273,7 @@ window.onerror = function (msg, url, line) {
         }
       }
       saveToStorage();
-      if (invalidBulkCheck) {
+      if (invalidBulkCheck && !isSimulatingNow()) {
         showDefiniteAlert(invalidBulkCheck, invalidBulkIdx);
       } else if (currentAlertData) {
         currentAlertData = null;
@@ -1502,7 +1542,7 @@ window.onerror = function (msg, url, line) {
     saveToStorage();
     renderAll();
 
-    if (!check.ok) {
+    if (!check.ok && !isSimulatingNow()) {
       showDefiniteAlert(check, idx);
     } else if (currentAlertData) {
       currentAlertData = null;
@@ -1774,6 +1814,7 @@ window.onerror = function (msg, url, line) {
     multiSelectBtn.textContent = "Meerdere";
     jellyfishBtn.className = "action-btn icon-btn" + (jellyfishView ? " active-toggle" : "");
     updatePinButtonUI();
+    updateSimulationButtonsUI();
 
     var showSim = multiSelect;
     simBarEl.className = "sim-bar" + (showSim ? " visible" : "");
@@ -2825,6 +2866,7 @@ window.onerror = function (msg, url, line) {
     state = createEmptyState();
     startState = null;
     multiStartState = null;
+    simulationActive = false;
     startLocked = false;
     selectedCells = [];
     hideStatus();
@@ -2857,7 +2899,7 @@ window.onerror = function (msg, url, line) {
       multiSelect = !multiSelect;
       allNotesInMulti = false;
       if (multiSelect) {
-        multiStartState = JSON.parse(JSON.stringify(state));
+        beginSimulationMode();
         selectedDigits = sortDigitsAsc(selectedDigits);
       } else {
         for (var i = 0; i < 81; i++) {
@@ -2866,12 +2908,17 @@ window.onerror = function (msg, url, line) {
             state[i].simDigit = null;
           }
         }
-        multiStartState = null;
         if (selectedDigits.length > 0) {
           selectedDigits = [activeDigit];
         }
       }
       syncActiveSimDigit();
+      saveToStorage();
+      renderAll();
+    });
+
+    startSimBtn.addEventListener("click", function () {
+      beginSimulationMode();
       saveToStorage();
       renderAll();
     });
@@ -2893,7 +2940,7 @@ window.onerror = function (msg, url, line) {
     document.getElementById("saveBtn").addEventListener("click", saveSnapshot);
     restoreBtn.addEventListener("click", restoreSnapshot);
 
-    document.getElementById("clearSimBtn").addEventListener("click", function () {
+    clearSimBtn.addEventListener("click", function () {
       pushHistory();
       if (multiStartState) {
         state = JSON.parse(JSON.stringify(multiStartState));
@@ -2902,6 +2949,10 @@ window.onerror = function (msg, url, line) {
           state[i].simDigit = null;
         }
       }
+      simulationActive = false;
+      multiStartState = null;
+      currentAlertData = null;
+      renderBanner();
       saveToStorage();
       renderAll();
     });
