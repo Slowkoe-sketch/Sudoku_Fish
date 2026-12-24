@@ -723,7 +723,7 @@ window.onerror = function (msg, url, line) {
     "W-Wing": "Twee vakjes met exact dezelfde twee kandidaten (X, Y) zijn verbonden via een sterke link van X. Welke kant het ook opvalt, Y moet op een van beide (X,Y)-vakjes komen; elk vakje dat beide ziet kan Y dus niet bevatten.",
     "Hidden Unique Rectangle": "Een rechthoek van vier vakjes over twee rijen en twee kolommen in twee blokken met twee gedeelde kandidaten (A, B) en een sterke link op A voorkomt een dodelijk patroon (deadly pattern) door B te elimineren in het aangewezen vakje.",
     "XY-Wing": "Een scharniervakje met twee kandidaten (X, Y) ziet twee vleugelvakjes met (X, Z) en (Y, Z). Welke waarde het scharnier ook krijgt, één van de vleugels krijgt Z. Elk vakje dat beide vleugels ziet, kan Z dus niet bevatten.",
-    "XY-Chain": "Een keten van tweekandidaten-vakjes waarbij elk volgend vakje een gedeelde kandidaat doorgeeft via sterke/zwakke schakels. Als begin en eind hetzelfde cijfer delen, vervalt dat cijfer in vakjes die beide uiteinden zien.",
+    "XY-Chain": "Een keten van vakjes met elk twee kandidaten die via afwisselende schakels aan elkaar hangen. In beide uitkomsten voor het beginvakje komt het doelcijfer op minstens één van de twee uiteinden terecht; vakjes die beide uiteinden zien verliezen dat cijfer dus gegarandeerd.",
     "Swordfish": "De uitbreiding van X-Wing naar drie rijen en drie kolommen: een cijfer komt in drie rijen steeds binnen dezelfde drie kolommen voor. Alle overige kandidaten van dat cijfer in die drie kolommen kunnen vervallen.",
     "Jellyfish": "De uitbreiding naar vier rijen en vier kolommen: een cijfer komt in vier rijen steeds binnen dezelfde vier kolommen voor, waardoor dat cijfer elders in die vier kolommen kan worden weggestreept."
   };
@@ -2613,8 +2613,8 @@ window.onerror = function (msg, url, line) {
             selectIndices: chainIndices.concat(res.elims),
             steps: [
               {
-                label: "Start van de keten",
-                text: "Begin bij " + cellLabel(sIdx) + " [" + sPair.join(",") + "] met aanname dat " + res.elimDigit + " hier NIET staat (dus " + initialExitD + " wel).",
+                label: "Twee uitkomsten vergelijken",
+                text: "Vergelijk bij " + cellLabel(sIdx) + " [" + sPair.join(",") + "] beide gevallen voor " + res.elimDigit + ": staat " + res.elimDigit + " hier niet, dan dwingt de keten " + res.elimDigit + " naar het andere uiteinde (" + cellLabel(lastStep.idx) + ").",
                 selectIndices: [sIdx]
               },
               {
@@ -2623,8 +2623,8 @@ window.onerror = function (msg, url, line) {
                 selectIndices: chainIndices
               },
               {
-                label: "Eliminatie van " + res.elimDigit,
-                text: "Omdat begin (" + cellLabel(sIdx) + ") en eind (" + cellLabel(lastStep.idx) + ") verbonden zijn via " + res.elimDigit + ", vervalt " + res.elimDigit + " in " + res.elims.map(cellLabel).join(", ") + ".",
+                label: "Uitsluiting van " + res.elimDigit,
+                text: "In beide gevallen staat " + res.elimDigit + " op minstens één uiteinde (" + cellLabel(sIdx) + " of " + cellLabel(lastStep.idx) + "). Vakjes die beide zien kunnen " + res.elimDigit + " dus niet bevatten: schrap " + res.elimDigit + " in " + res.elims.map(cellLabel).join(", ") + ".",
                 selectIndices: res.elims
               }
             ]
