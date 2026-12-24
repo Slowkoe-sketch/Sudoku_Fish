@@ -529,7 +529,9 @@ body {
 .btn-start-sim.active { background: #0f766e; color: #ffffff; }
 .btn-clear-sim { display: none; background: #fef3c7; color: #92400e; }
 .btn-clear-sim.visible { display: inline-block; }
-.btn-clear-layer { background: #e2e8f0; color: #1e293b; }
+.btn-pin-all { background: #0d9488; color: #ffffff; }
+.btn-pin-all:disabled { background: #94a3b8; opacity: 0.5; cursor: default; }
+.btn-pin-all.all-pinned { background: #115e59; color: #ffffff; }
 .btn-clear-all { background: #fee2e2; color: #b91c1c; }
 
 .confirm-backdrop {
@@ -641,7 +643,7 @@ body {
   <button type="button" id="hintBtn" class="btn-bottom btn-hint">Hint: Techniek</button>
   <button type="button" id="startSimBtn" class="btn-bottom btn-start-sim">Simulatie starten</button>
   <button type="button" id="clearSimBtn" class="btn-bottom btn-clear-sim">Simulatie wissen</button>
-  <button type="button" id="clearLayerBtn" class="btn-bottom btn-clear-layer">Markering wissen</button>
+  <button type="button" id="pinAllBtn" class="btn-bottom btn-pin-all" disabled>Alles vastzetten</button>
   <button type="button" id="clearAllBtn" class="btn-bottom btn-clear-all">Alles wissen</button>
 </div>
 
@@ -755,6 +757,7 @@ window.onerror = function (msg, url, line) {
   var startToggleBtn = document.getElementById("startToggleBtn");
   var startSimBtn = document.getElementById("startSimBtn");
   var clearSimBtn = document.getElementById("clearSimBtn");
+  var pinAllBtn = document.getElementById("pinAllBtn");
   var confirmModalEl = document.getElementById("confirmModal");
   var confirmCancelBtn = document.getElementById("confirmCancelBtn");
   var confirmOkBtn = document.getElementById("confirmOkBtn");
@@ -1563,9 +1566,19 @@ window.onerror = function (msg, url, line) {
     return result;
   }
 
-  function togglePinSelectedCells() {
-    var targets = getPinnableSelectedIndices();
-    if (targets.length === 0) return;
+  function getAllPinnableIndices() {
+    var result = [];
+    for (var i = 0; i < 81; i++) {
+      var cellData = state[i];
+      if (cellData && !cellData.definite && getCellNotesList(cellData).length > 0) {
+        result.push(i);
+      }
+    }
+    return result;
+  }
+
+  function togglePinIndices(targets) {
+    if (!targets || targets.length === 0) return;
 
     var anyUnpinned = false;
     for (var i = 0; i < targets.length; i++) {
@@ -1591,6 +1604,14 @@ window.onerror = function (msg, url, line) {
 
     saveToStorage();
     renderAll();
+  }
+
+  function togglePinSelectedCells() {
+    togglePinIndices(getPinnableSelectedIndices());
+  }
+
+  function togglePinAllCells() {
+    togglePinIndices(getAllPinnableIndices());
   }
 
   function applyCellAction(idx) {
@@ -1786,25 +1807,50 @@ window.onerror = function (msg, url, line) {
       pinNotesBtn.disabled = true;
       pinNotesBtn.textContent = "Vastzetten";
       pinNotesBtn.className = "pin-action-btn";
+    } else {
+      pinNotesBtn.disabled = false;
+      var allSelectedPinned = true;
+      for (var i = 0; i < targets.length; i++) {
+        if (!isCellPinned(state[targets[i]])) {
+          allSelectedPinned = false;
+          break;
+        }
+      }
+
+      var countLabel = targets.length > 1 ? " (" + targets.length + ")" : "";
+      if (allSelectedPinned) {
+        pinNotesBtn.textContent = "Losmaken" + countLabel;
+        pinNotesBtn.className = "pin-action-btn pinned-active";
+      } else {
+        pinNotesBtn.textContent = "Vastzetten" + countLabel;
+        pinNotesBtn.className = "pin-action-btn";
+      }
+    }
+
+    var allTargets = getAllPinnableIndices();
+    if (!pinAllBtn) return;
+    if (allTargets.length === 0) {
+      pinAllBtn.disabled = true;
+      pinAllBtn.textContent = "Alles vastzetten";
+      pinAllBtn.className = "btn-bottom btn-pin-all";
       return;
     }
 
-    pinNotesBtn.disabled = false;
-    var allPinned = true;
-    for (var i = 0; i < targets.length; i++) {
-      if (!isCellPinned(state[targets[i]])) {
-        allPinned = false;
+    pinAllBtn.disabled = false;
+    var allBoardPinned = true;
+    for (var j = 0; j < allTargets.length; j++) {
+      if (!isCellPinned(state[allTargets[j]])) {
+        allBoardPinned = false;
         break;
       }
     }
 
-    var countLabel = targets.length > 1 ? " (" + targets.length + ")" : "";
-    if (allPinned) {
-      pinNotesBtn.textContent = "Losmaken" + countLabel;
-      pinNotesBtn.className = "pin-action-btn pinned-active";
+    if (allBoardPinned) {
+      pinAllBtn.textContent = "Alles losmaken";
+      pinAllBtn.className = "btn-bottom btn-pin-all all-pinned";
     } else {
-      pinNotesBtn.textContent = "Vastzetten" + countLabel;
-      pinNotesBtn.className = "pin-action-btn";
+      pinAllBtn.textContent = "Alles vastzetten";
+      pinAllBtn.className = "btn-bottom btn-pin-all";
     }
   }
 
@@ -2885,6 +2931,10 @@ window.onerror = function (msg, url, line) {
       togglePinSelectedCells();
     });
 
+    pinAllBtn.addEventListener("click", function () {
+      togglePinAllCells();
+    });
+
     defColorBtn.addEventListener("click", function () {
       definiteColorEnabled = !definiteColorEnabled;
       renderAll();
@@ -2952,20 +3002,6 @@ window.onerror = function (msg, url, line) {
       multiStartState = null;
       currentAlertData = null;
       renderBanner();
-      saveToStorage();
-      renderAll();
-    });
-
-    document.getElementById("clearLayerBtn").addEventListener("click", function () {
-      pushHistory();
-      for (var i = 0; i < 81; i++) {
-        for (var s = 0; s < selectedDigits.length; s++) {
-          var d = selectedDigits[s];
-          delete state[i].marks[d];
-          delete state[i].notes[d];
-          delete state[i].pinned[d];
-        }
-      }
       saveToStorage();
       renderAll();
     });
