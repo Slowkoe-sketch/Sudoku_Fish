@@ -529,6 +529,7 @@ body {
 .btn-start-sim.active { background: #0f766e; color: #ffffff; }
 .btn-clear-sim { display: none; background: #fef3c7; color: #92400e; }
 .btn-clear-sim.visible { display: inline-block; }
+.btn-pencil-all { background: #2563eb; color: #ffffff; }
 .btn-pin-all { background: #0d9488; color: #ffffff; }
 .btn-pin-all:disabled { background: #94a3b8; opacity: 0.5; cursor: default; }
 .btn-pin-all.all-pinned { background: #115e59; color: #ffffff; }
@@ -643,6 +644,7 @@ body {
   <button type="button" id="hintBtn" class="btn-bottom btn-hint">Hint: Techniek</button>
   <button type="button" id="startSimBtn" class="btn-bottom btn-start-sim">Simulatie starten</button>
   <button type="button" id="clearSimBtn" class="btn-bottom btn-clear-sim">Simulatie wissen</button>
+  <button type="button" id="pencilAllBtn" class="btn-bottom btn-pencil-all">Potlood alles</button>
   <button type="button" id="pinAllBtn" class="btn-bottom btn-pin-all" disabled>Alles vastzetten</button>
   <button type="button" id="clearAllBtn" class="btn-bottom btn-clear-all">Alles wissen</button>
 </div>
@@ -757,6 +759,7 @@ window.onerror = function (msg, url, line) {
   var startToggleBtn = document.getElementById("startToggleBtn");
   var startSimBtn = document.getElementById("startSimBtn");
   var clearSimBtn = document.getElementById("clearSimBtn");
+  var pencilAllBtn = document.getElementById("pencilAllBtn");
   var pinAllBtn = document.getElementById("pinAllBtn");
   var confirmModalEl = document.getElementById("confirmModal");
   var confirmCancelBtn = document.getElementById("confirmCancelBtn");
@@ -1612,6 +1615,51 @@ window.onerror = function (msg, url, line) {
 
   function togglePinAllCells() {
     togglePinIndices(getAllPinnableIndices());
+  }
+
+  function populateAllPencilNotes() {
+    var logicalCands = getLogicalCandidates();
+    var changed = false;
+
+    for (var i = 0; i < 81; i++) {
+      var cellData = state[i];
+      if (cellData.definite || (multiSelect && cellData.simDigit)) continue;
+      var cands = logicalCands[i];
+      for (var k = 0; k < cands.length; k++) {
+        var dStr = String(cands[k]);
+        if (!cellData.notes[dStr] || !cellData.marks[dStr]) {
+          changed = true;
+          break;
+        }
+      }
+      if (changed) break;
+    }
+
+    if (!changed) return;
+
+    pushHistory();
+    for (var idx = 0; idx < 81; idx++) {
+      var cell = state[idx];
+      if (cell.definite || (multiSelect && cell.simDigit)) continue;
+      var allowed = logicalCands[idx];
+      var nextNotes = {};
+      var nextMarks = {};
+      var nextPinned = {};
+      for (var m = 0; m < allowed.length; m++) {
+        var dig = String(allowed[m]);
+        nextNotes[dig] = "on";
+        nextMarks[dig] = true;
+        if (cell.pinned && cell.pinned[dig]) {
+          nextPinned[dig] = true;
+        }
+      }
+      cell.notes = nextNotes;
+      cell.marks = nextMarks;
+      cell.pinned = nextPinned;
+    }
+
+    saveToStorage();
+    renderAll();
   }
 
   function applyCellAction(idx) {
@@ -2929,6 +2977,10 @@ window.onerror = function (msg, url, line) {
 
     pinNotesBtn.addEventListener("click", function () {
       togglePinSelectedCells();
+    });
+
+    pencilAllBtn.addEventListener("click", function () {
+      populateAllPencilNotes();
     });
 
     pinAllBtn.addEventListener("click", function () {
