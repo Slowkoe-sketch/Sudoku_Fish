@@ -506,11 +506,9 @@ body {
 }
 
 .control-group {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
-  justify-content: center;
-  align-items: center;
   background: #ffffff;
   border: 1px solid #e2e8f0;
   border-radius: 10px;
@@ -518,18 +516,27 @@ body {
 }
 
 .control-group.danger-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   background: transparent;
   border: none;
   padding: 2px 0 0;
 }
 
 .btn-bottom {
-  padding: 9px 12px;
-  font-size: 12.5px;
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 8px;
+  font-size: 12px;
   font-weight: bold;
+  line-height: 1.2;
   border: none;
   border-radius: 8px;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
 }
 
 .btn-lock { background: #0f766e; color: #ffffff; }
@@ -541,7 +548,7 @@ body {
 .btn-start-sim { background: #d97706; color: #ffffff; }
 .btn-start-sim.active { background: #0f766e; color: #ffffff; }
 .btn-clear-sim { display: none; background: #fef3c7; color: #92400e; }
-.btn-clear-sim.visible { display: inline-block; }
+.btn-clear-sim.visible { display: inline-flex; }
 .btn-pencil-all { background: #2563eb; color: #ffffff; }
 .btn-pin-all { background: #0d9488; color: #ffffff; }
 .btn-pin-all:disabled { background: #94a3b8; opacity: 0.5; cursor: default; }
