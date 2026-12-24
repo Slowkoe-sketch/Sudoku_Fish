@@ -167,7 +167,7 @@ body {
   max-width: 460px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   margin-bottom: 12px;
 }
 
@@ -209,10 +209,12 @@ body {
   flex-wrap: wrap;
 }
 
-.mode-left {
+.mode-left,
+.action-row {
   display: flex;
   align-items: center;
   gap: 6px;
+  flex-wrap: wrap;
 }
 
 .def-toggle-btn {
@@ -278,12 +280,6 @@ body {
   background: #16a34a;
   border-color: #15803d;
   color: #ffffff;
-}
-
-.action-row {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
 }
 
 .action-btn {
@@ -505,14 +501,31 @@ body {
   max-width: 460px;
   margin-top: 14px;
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: 8px;
+}
+
+.control-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
   justify-content: center;
+  align-items: center;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 8px;
+}
+
+.control-group.danger-group {
+  background: transparent;
+  border: none;
+  padding: 2px 0 0;
 }
 
 .btn-bottom {
-  padding: 10px 13px;
-  font-size: 13px;
+  padding: 9px 12px;
+  font-size: 12.5px;
   font-weight: bold;
   border: none;
   border-radius: 8px;
@@ -608,12 +621,12 @@ body {
   <div class="mode-row">
     <div class="mode-left">
       <button type="button" id="definiteModeBtn" class="def-toggle-btn">Definitief</button>
+      <button type="button" id="multiSelectBtn" class="action-btn">Meerdere</button>
       <button type="button" id="pinNotesBtn" class="pin-action-btn" disabled>Vastzetten</button>
-      <button type="button" id="defColorBtn" class="def-color-square-btn active" title="Definitieve kleur aan/uit">Kleur</button>
     </div>
 
     <div class="action-row">
-      <button type="button" id="multiSelectBtn" class="action-btn">Meerdere</button>
+      <button type="button" id="defColorBtn" class="def-color-square-btn active" title="Definitieve kleur aan/uit">Kleur</button>
       <button type="button" id="jellyfishBtn" class="action-btn icon-btn" title="Potloodmarges van actief cijfer in kleur, rest wit" aria-label="Potloodmarges van actief cijfer in kleur">🪼</button>
       <button type="button" id="undoBtn" class="action-btn icon-btn" title="Ongedaan maken" aria-label="Ongedaan maken" disabled>←</button>
     </div>
@@ -638,15 +651,23 @@ body {
 </div>
 
 <div class="controls-bottom">
-  <button type="button" id="startToggleBtn" class="btn-bottom btn-lock">Start vastzetten</button>
-  <button type="button" id="saveBtn" class="btn-bottom btn-save">Punt opslaan</button>
-  <button type="button" id="restoreBtn" class="btn-bottom btn-restore" disabled>Herstel punt</button>
-  <button type="button" id="hintBtn" class="btn-bottom btn-hint">Hint: Techniek</button>
-  <button type="button" id="startSimBtn" class="btn-bottom btn-start-sim">Simulatie starten</button>
-  <button type="button" id="clearSimBtn" class="btn-bottom btn-clear-sim">Simulatie wissen</button>
-  <button type="button" id="pencilAllBtn" class="btn-bottom btn-pencil-all">Potlood alles</button>
-  <button type="button" id="pinAllBtn" class="btn-bottom btn-pin-all" disabled>Alles vastzetten</button>
-  <button type="button" id="clearAllBtn" class="btn-bottom btn-clear-all">Alles wissen</button>
+  <div class="control-group" aria-label="Basis en herstel">
+    <button type="button" id="startToggleBtn" class="btn-bottom btn-lock">Start vastzetten</button>
+    <button type="button" id="saveBtn" class="btn-bottom btn-save">Punt opslaan</button>
+    <button type="button" id="restoreBtn" class="btn-bottom btn-restore" disabled>Herstel punt</button>
+  </div>
+
+  <div class="control-group" aria-label="Kladblok, hints en simulatie">
+    <button type="button" id="pencilAllBtn" class="btn-bottom btn-pencil-all">Potlood alles</button>
+    <button type="button" id="pinAllBtn" class="btn-bottom btn-pin-all" disabled>Alles vastzetten</button>
+    <button type="button" id="hintBtn" class="btn-bottom btn-hint">Hint: Techniek</button>
+    <button type="button" id="startSimBtn" class="btn-bottom btn-start-sim">Simulatie starten</button>
+    <button type="button" id="clearSimBtn" class="btn-bottom btn-clear-sim">Simulatie wissen</button>
+  </div>
+
+  <div class="control-group danger-group" aria-label="Reset">
+    <button type="button" id="clearAllBtn" class="btn-bottom btn-clear-all">Alles wissen</button>
+  </div>
 </div>
 
 <div id="confirmModal" class="confirm-backdrop" role="dialog" aria-modal="true">
