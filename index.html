@@ -715,9 +715,13 @@ window.onerror = function (msg, url, line) {
     "Naked Single": "Een vakje heeft nog maar één mogelijke kandidaat over nadat alle cijfers in dezelfde rij, kolom en 3×3-blok zijn weggestreept. Dat cijfer moet daar dus komen.",
     "Hidden Single": "Binnen een rij, kolom of 3×3-blok kan een bepaald cijfer nog maar op één enkel vakje voorkomen, ook al staan er in dat vakje nog andere potloodcijfers.",
     "Locked Candidates": "Een kandidaatcijfer binnen een blok ligt uitsluitend op één rij of kolom (Pointing), of een kandidaat in een rij/kolom ligt binnen één blok (Claiming). Daardoor vervalt dat cijfer elders in het gedeelde gebied.",
+    "Claiming": "Een kandidaatcijfer binnen een rij of kolom ligt uitsluitend in één 3×3-blok. Omdat dat blok het cijfer uit die lijn moet opnemen, vervalt de kandidaat in de overige vakjes van dat blok.",
     "Naked Pair": "Twee vakjes in dezelfde rij, kolom of blok hebben samen precies dezelfde twee kandidaten (A, B). Die twee cijfers moeten op deze twee vakjes komen en kunnen elders in dat gebied worden weggestreept.",
     "Hidden Pair": "Twee kandidaten (A, B) komen binnen een rij, kolom of blok uitsluitend in dezelfde twee vakjes voor. Alle andere potloodcijfers in die twee vakjes mogen vervallen.",
     "Naked Triple": "Drie vakjes in dezelfde rij, kolom of blok gebruiken samen hooguit drie kandidaten (A, B, C). Die drie cijfers zijn bezet door die drie vakjes en vervallen elders in dat gebied.",
+    "Hidden Triple": "Drie kandidaten (A, B, C) komen binnen een rij, kolom of blok uitsluitend in dezelfde drie vakjes voor. Alle andere potloodcijfers in die drie vakjes mogen vervallen.",
+    "Skyscraper": "Twee sterke links voor hetzelfde cijfer in twee parallelle rijen (of kolommen) delen één kolom- (of rij-)positie. In beide uitkomsten staat het cijfer op minstens één van de twee vrije uiteinden; gemeenschappelijke buren verliezen dat cijfer.",
+    "Turbot Fish": "Een sterke link voor een cijfer in een rij of kolom en een sterke link voor hetzelfde cijfer in een 3×3-blok zijn verbonden via een gedeeld vakje. Gemeenschappelijke buren van de twee vrije uiteinden verliezen het cijfer.",
     "X-Wing": "Een cijfer komt in twee rijen telkens alleen op dezelfde twee kolommen voor (of omgekeerd). Daardoor moet het cijfer op twee van die vier hoekpunten staan en kan het elders in die twee kolommen (of rijen) worden weggestreept.",
     "Two-String-Kite": "Een sterke link voor een cijfer in een rij en een sterke link voor hetzelfde cijfer in een kolom zijn verbonden via een gezamenlijk 3×3-blok. Hierdoor kan het cijfer worden weggestreept in het vakje dat de andere twee uiteinden ziet.",
     "W-Wing": "Twee vakjes met exact dezelfde twee kandidaten (X, Y) zijn verbonden via een sterke link van X. Welke kant het ook opvalt, Y moet op een van beide (X,Y)-vakjes komen; elk vakje dat beide ziet kan Y dus niet bevatten.",
@@ -2122,6 +2126,109 @@ window.onerror = function (msg, url, line) {
     return houses;
   }
 
+  function findClaimingHint(cands) {
+    for (var r = 0; r < 9; r++) {
+      for (var d = 1; d <= 9; d++) {
+        var matching = [];
+        for (var c = 0; c < 9; c++) {
+          var idx = r * 9 + c;
+          if (cands[idx].indexOf(d) !== -1) matching.push(idx);
+        }
+        if (matching.length < 2) continue;
+        var b0 = boxIndex(matching[0]);
+        var sameBox = true;
+        for (var i = 1; i < matching.length; i++) {
+          if (boxIndex(matching[i]) !== b0) { sameBox = false; break; }
+        }
+        if (!sameBox) continue;
+
+        var br = Math.floor(b0 / 3) * 3;
+        var bc = (b0 % 3) * 3;
+        var elims = [];
+        for (var dr = 0; dr < 3; dr++) {
+          for (var dc = 0; dc < 3; dc++) {
+            var bIdx = (br + dr) * 9 + (bc + dc);
+            if (Math.floor(bIdx / 9) !== r && cands[bIdx].indexOf(d) !== -1) {
+              elims.push(bIdx);
+            }
+          }
+        }
+        if (elims.length > 0) {
+          return {
+            key: "Claiming",
+            title: "Claiming (Locked Candidates)",
+            specific: "Cijfer " + d + " in rij " + (r + 1) + " zit alleen in blok " + (Math.floor(b0 / 3) + 1) + "," + ((b0 % 3) + 1) +
+              " → elimineer " + d + " in " + elims.map(cellLabel).join(", ") + ".",
+            selectIndices: matching.concat(elims),
+            steps: [
+              {
+                label: "Rij-blok claiming",
+                text: "In rij " + (r + 1) + " komt kandidaat " + d + " alleen voor in " + matching.map(cellLabel).join(" en ") + ", allemaal in blok " + (Math.floor(b0 / 3) + 1) + "," + ((b0 % 3) + 1) + ".",
+                selectIndices: matching
+              },
+              {
+                label: "Rest van het blok",
+                text: "Omdat blok " + (Math.floor(b0 / 3) + 1) + "," + ((b0 % 3) + 1) + " cijfer " + d + " op rij " + (r + 1) + " moet plaatsen, vervalt " + d + " in " + elims.map(cellLabel).join(", ") + ".",
+                selectIndices: elims
+              }
+            ]
+          };
+        }
+      }
+    }
+
+    for (var c2 = 0; c2 < 9; c2++) {
+      for (var d2 = 1; d2 <= 9; d2++) {
+        var matchingC = [];
+        for (var r2 = 0; r2 < 9; r2++) {
+          var idxC = r2 * 9 + c2;
+          if (cands[idxC].indexOf(d2) !== -1) matchingC.push(idxC);
+        }
+        if (matchingC.length < 2) continue;
+        var b1 = boxIndex(matchingC[0]);
+        var sameBoxC = true;
+        for (var j = 1; j < matchingC.length; j++) {
+          if (boxIndex(matchingC[j]) !== b1) { sameBoxC = false; break; }
+        }
+        if (!sameBoxC) continue;
+
+        var br2 = Math.floor(b1 / 3) * 3;
+        var bc2 = (b1 % 3) * 3;
+        var elimsC = [];
+        for (var dr2 = 0; dr2 < 3; dr2++) {
+          for (var dc2 = 0; dc2 < 3; dc2++) {
+            var bIdx2 = (br2 + dr2) * 9 + (bc2 + dc2);
+            if ((bIdx2 % 9) !== c2 && cands[bIdx2].indexOf(d2) !== -1) {
+              elimsC.push(bIdx2);
+            }
+          }
+        }
+        if (elimsC.length > 0) {
+          return {
+            key: "Claiming",
+            title: "Claiming (Locked Candidates)",
+            specific: "Cijfer " + d2 + " in kolom " + (c2 + 1) + " zit alleen in blok " + (Math.floor(b1 / 3) + 1) + "," + ((b1 % 3) + 1) +
+              " → elimineer " + d2 + " in " + elimsC.map(cellLabel).join(", ") + ".",
+            selectIndices: matchingC.concat(elimsC),
+            steps: [
+              {
+                label: "Kolom-blok claiming",
+                text: "In kolom " + (c2 + 1) + " komt kandidaat " + d2 + " alleen voor in " + matchingC.map(cellLabel).join(" en ") + ", allemaal in blok " + (Math.floor(b1 / 3) + 1) + "," + ((b1 % 3) + 1) + ".",
+                selectIndices: matchingC
+              },
+              {
+                label: "Rest van het blok",
+                text: "Omdat blok " + (Math.floor(b1 / 3) + 1) + "," + ((b1 % 3) + 1) + " cijfer " + d2 + " op kolom " + (c2 + 1) + " moet plaatsen, vervalt " + d2 + " in " + elimsC.map(cellLabel).join(", ") + ".",
+                selectIndices: elimsC
+              }
+            ]
+          };
+        }
+      }
+    }
+    return null;
+  }
+
   function findNakedPairHint(cands, houses) {
     for (var h = 0; h < houses.length; h++) {
       var pairCells = [];
@@ -2175,6 +2282,69 @@ window.onerror = function (msg, url, line) {
     return null;
   }
 
+  function findNakedTripleHint(cands, houses) {
+    for (var h = 0; h < houses.length; h++) {
+      var candCells = [];
+      for (var i = 0; i < houses[h].length; i++) {
+        var idx = houses[h][i];
+        if (cands[idx].length >= 2 && cands[idx].length <= 3) candCells.push(idx);
+      }
+      for (var a = 0; a < candCells.length; a++) {
+        for (var b = a + 1; b < candCells.length; b++) {
+          for (var c = b + 1; c < candCells.length; c++) {
+            var i1 = candCells[a], i2 = candCells[b], i3 = candCells[c];
+            var union = [];
+            var sets = [cands[i1], cands[i2], cands[i3]];
+            for (var s = 0; s < 3; s++) {
+              for (var k = 0; k < sets[s].length; k++) {
+                if (union.indexOf(sets[s][k]) === -1) union.push(sets[s][k]);
+              }
+            }
+            if (union.length !== 3) continue;
+
+            var elimIndices = [];
+            var elimDescs = [];
+            for (var m = 0; m < houses[h].length; m++) {
+              var other = houses[h][m];
+              if (other === i1 || other === i2 || other === i3) continue;
+              var removed = [];
+              for (var u = 0; u < union.length; u++) {
+                if (cands[other].indexOf(union[u]) !== -1) removed.push(union[u]);
+              }
+              if (removed.length > 0) {
+                elimIndices.push(other);
+                elimDescs.push(cellLabel(other) + " (" + removed.join(",") + ")");
+              }
+            }
+            if (elimIndices.length > 0) {
+              var tSet = union.slice().sort(function (x, y) { return x - y; });
+              return {
+                key: "Naked Triple",
+                title: "Naked Triple",
+                specific: "Drietal {" + tSet.join(",") + "} in " + cellLabel(i1) + ", " + cellLabel(i2) + ", " + cellLabel(i3) +
+                  " (" + houseLabel(h) + ") → elimineer in " + elimDescs.slice(0, 5).join(", ") + ".",
+                selectIndices: [i1, i2, i3].concat(elimIndices),
+                steps: [
+                  {
+                    label: "Drietal lokaliseren",
+                    text: "In " + houseLabel(h) + " gebruiken " + cellLabel(i1) + ", " + cellLabel(i2) + " en " + cellLabel(i3) + " samen hooguit de kandidaten {" + tSet.join(",") + "}.",
+                    selectIndices: [i1, i2, i3]
+                  },
+                  {
+                    label: "Kandidaten wegstrepen",
+                    text: "Deze drie cijfers zijn bezet door het drietal; schrap ze in " + elimDescs.join(", ") + ".",
+                    selectIndices: elimIndices
+                  }
+                ]
+              };
+            }
+          }
+        }
+      }
+    }
+    return null;
+  }
+
   function findHiddenPairHint(cands, houses) {
     for (var h = 0; h < houses.length; h++) {
       var occ = {};
@@ -2215,6 +2385,71 @@ window.onerror = function (msg, url, line) {
                     label: "Overige notities schrappen",
                     text: "In " + cellLabel(cA) + " en " + cellLabel(cB) + " blijven alleen " + d1 + " en " + d2 + " over; schrap " + extraElims.join(", ") + ".",
                     selectIndices: [cA, cB]
+                  }
+                ]
+              };
+            }
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  function findHiddenTripleHint(cands, houses) {
+    for (var h = 0; h < houses.length; h++) {
+      var occ = {};
+      for (var d = 1; d <= 9; d++) occ[d] = [];
+      for (var i = 0; i < houses[h].length; i++) {
+        var idx = houses[h][i];
+        for (var k = 0; k < cands[idx].length; k++) {
+          occ[cands[idx][k]].push(idx);
+        }
+      }
+      var validDigits = [];
+      for (var dig = 1; dig <= 9; dig++) {
+        if (occ[dig].length >= 2 && occ[dig].length <= 3) validDigits.push(dig);
+      }
+      for (var a = 0; a < validDigits.length; a++) {
+        for (var b = a + 1; b < validDigits.length; b++) {
+          for (var c = b + 1; c < validDigits.length; c++) {
+            var d1 = validDigits[a], d2 = validDigits[b], d3 = validDigits[c];
+            var unionCells = [];
+            var lists = [occ[d1], occ[d2], occ[d3]];
+            for (var l = 0; l < 3; l++) {
+              for (var p = 0; p < lists[l].length; p++) {
+                if (unionCells.indexOf(lists[l][p]) === -1) unionCells.push(lists[l][p]);
+              }
+            }
+            if (unionCells.length !== 3) continue;
+
+            var extraElims = [];
+            for (var u = 0; u < 3; u++) {
+              var cellIdx = unionCells[u];
+              for (var x = 0; x < cands[cellIdx].length; x++) {
+                var cand = cands[cellIdx][x];
+                if (cand !== d1 && cand !== d2 && cand !== d3) {
+                  extraElims.push(cellLabel(cellIdx) + ":" + cand);
+                }
+              }
+            }
+            if (extraElims.length > 0) {
+              return {
+                key: "Hidden Triple",
+                title: "Hidden Triple",
+                specific: "Verborgen drietal {" + d1 + "," + d2 + "," + d3 + "} in " +
+                  unionCells.map(cellLabel).join(", ") + " (" + houseLabel(h) + ") → schrap " + extraElims.slice(0, 6).join(", ") + ".",
+                selectIndices: unionCells,
+                steps: [
+                  {
+                    label: "Beperkte kandidaten",
+                    text: "In " + houseLabel(h) + " komen cijfers " + d1 + ", " + d2 + " en " + d3 + " alleen voor in " + unionCells.map(cellLabel).join(", ") + ".",
+                    selectIndices: unionCells
+                  },
+                  {
+                    label: "Overige notities schrappen",
+                    text: "In deze drie vakjes blijven alleen " + d1 + ", " + d2 + " en " + d3 + " over; schrap " + extraElims.join(", ") + ".",
+                    selectIndices: unionCells
                   }
                 ]
               };
@@ -2307,6 +2542,203 @@ window.onerror = function (msg, url, line) {
                 }
               ]
             };
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  function findSkyscraperHint(cands) {
+    for (var d = 1; d <= 9; d++) {
+      var rowLinks = [];
+      for (var r = 0; r < 9; r++) {
+        var cols = [];
+        for (var c = 0; c < 9; c++) {
+          if (cands[r * 9 + c].indexOf(d) !== -1) cols.push(c);
+        }
+        if (cols.length === 2) rowLinks.push({ r: r, c1: cols[0], c2: cols[1] });
+      }
+      for (var i = 0; i < rowLinks.length; i++) {
+        for (var j = i + 1; j < rowLinks.length; j++) {
+          var l1 = rowLinks[i], l2 = rowLinks[j];
+          var pairs = [
+            [l1.c1, l1.c2, l2.c1, l2.c2],
+            [l1.c1, l1.c2, l2.c2, l2.c1],
+            [l1.c2, l1.c1, l2.c1, l2.c2],
+            [l1.c2, l1.c1, l2.c2, l2.c1]
+          ];
+          for (var p = 0; p < pairs.length; p++) {
+            var baseCol = pairs[p][0];
+            var top1Col = pairs[p][1];
+            var baseCol2 = pairs[p][2];
+            var top2Col = pairs[p][3];
+            if (baseCol !== baseCol2 || top1Col === top2Col) continue;
+            var u1 = l1.r * 9 + top1Col;
+            var u2 = l2.r * 9 + top2Col;
+            var elims = [];
+            for (var k = 0; k < 81; k++) {
+              if (k !== u1 && k !== u2 && arePeers(k, u1) && arePeers(k, u2) && cands[k].indexOf(d) !== -1) {
+                elims.push(k);
+              }
+            }
+            if (elims.length > 0) {
+              var b1 = l1.r * 9 + baseCol;
+              var b2 = l2.r * 9 + baseCol2;
+              return {
+                key: "Skyscraper",
+                title: "Skyscraper",
+                specific: "Cijfer " + d + " op rijen " + (l1.r + 1) + " & " + (l2.r + 1) +
+                  " (basis kolom " + (baseCol + 1) + ", toppen " + cellLabel(u1) + " & " + cellLabel(u2) +
+                  ") → elimineer in " + elims.map(cellLabel).join(", ") + ".",
+                selectIndices: [b1, u1, b2, u2].concat(elims),
+                steps: [
+                  {
+                    label: "Twee sterke rij-links",
+                    text: "In rij " + (l1.r + 1) + " (" + cellLabel(b1) + "-" + cellLabel(u1) + ") en rij " + (l2.r + 1) + " (" + cellLabel(b2) + "-" + cellLabel(u2) + ") is " + d + " telkens tot twee vakjes beperkt.",
+                    selectIndices: [b1, u1, b2, u2]
+                  },
+                  {
+                    label: "Uitsluiting bij gemeenschappelijke buren",
+                    text: "In beide uitkomsten staat " + d + " op minstens één van de toppen " + cellLabel(u1) + " of " + cellLabel(u2) + "; schrap " + d + " in " + elims.map(cellLabel).join(", ") + ".",
+                    selectIndices: elims
+                  }
+                ]
+              };
+            }
+          }
+        }
+      }
+
+      var colLinks = [];
+      for (var c3 = 0; c3 < 9; c3++) {
+        var rows = [];
+        for (var r3 = 0; r3 < 9; r3++) {
+          if (cands[r3 * 9 + c3].indexOf(d) !== -1) rows.push(r3);
+        }
+        if (rows.length === 2) colLinks.push({ c: c3, r1: rows[0], r2: rows[1] });
+      }
+      for (var i2 = 0; i2 < colLinks.length; i2++) {
+        for (var j2 = i2 + 1; j2 < colLinks.length; j2++) {
+          var k1 = colLinks[i2], k2 = colLinks[j2];
+          var cPairs = [
+            [k1.r1, k1.r2, k2.r1, k2.r2],
+            [k1.r1, k1.r2, k2.r2, k2.r1],
+            [k1.r2, k1.r1, k2.r1, k2.r2],
+            [k1.r2, k1.r1, k2.r2, k2.r1]
+          ];
+          for (var q = 0; q < cPairs.length; q++) {
+            var baseRow = cPairs[q][0];
+            var top1Row = cPairs[q][1];
+            var baseRow2 = cPairs[q][2];
+            var top2Row = cPairs[q][3];
+            if (baseRow !== baseRow2 || top1Row === top2Row) continue;
+            var v1 = top1Row * 9 + k1.c;
+            var v2 = top2Row * 9 + k2.c;
+            var cElims = [];
+            for (var m = 0; m < 81; m++) {
+              if (m !== v1 && m !== v2 && arePeers(m, v1) && arePeers(m, v2) && cands[m].indexOf(d) !== -1) {
+                cElims.push(m);
+              }
+            }
+            if (cElims.length > 0) {
+              var cb1 = baseRow * 9 + k1.c;
+              var cb2 = baseRow2 * 9 + k2.c;
+              return {
+                key: "Skyscraper",
+                title: "Skyscraper",
+                specific: "Cijfer " + d + " op kolommen " + (k1.c + 1) + " & " + (k2.c + 1) +
+                  " (basis rij " + (baseRow + 1) + ", toppen " + cellLabel(v1) + " & " + cellLabel(v2) +
+                  ") → elimineer in " + cElims.map(cellLabel).join(", ") + ".",
+                selectIndices: [cb1, v1, cb2, v2].concat(cElims),
+                steps: [
+                  {
+                    label: "Twee sterke kolom-links",
+                    text: "In kolom " + (k1.c + 1) + " (" + cellLabel(cb1) + "-" + cellLabel(v1) + ") en kolom " + (k2.c + 1) + " (" + cellLabel(cb2) + "-" + cellLabel(v2) + ") is " + d + " telkens tot twee vakjes beperkt.",
+                    selectIndices: [cb1, v1, cb2, v2]
+                  },
+                  {
+                    label: "Uitsluiting bij gemeenschappelijke buren",
+                    text: "In beide uitkomsten staat " + d + " op minstens één van de toppen " + cellLabel(v1) + " of " + cellLabel(v2) + "; schrap " + d + " in " + cElims.map(cellLabel).join(", ") + ".",
+                    selectIndices: cElims
+                  }
+                ]
+              };
+            }
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  function findTurbotFishHint(cands, houses) {
+    for (var d = 1; d <= 9; d++) {
+      var lineLinks = [];
+      for (var h = 0; h < 18; h++) {
+        var pos = [];
+        for (var i = 0; i < 9; i++) {
+          var idx = houses[h][i];
+          if (cands[idx].indexOf(d) !== -1) pos.push(idx);
+        }
+        if (pos.length === 2) lineLinks.push({ h: h, a: pos[0], b: pos[1] });
+      }
+
+      var boxLinks = [];
+      for (var b = 18; b < 27; b++) {
+        var bPos = [];
+        for (var j = 0; j < 9; j++) {
+          var bIdx = houses[b][j];
+          if (cands[bIdx].indexOf(d) !== -1) bPos.push(bIdx);
+        }
+        if (bPos.length === 2) boxLinks.push({ h: b, a: bPos[0], b: bPos[1] });
+      }
+
+      for (var l = 0; l < lineLinks.length; l++) {
+        var ll = lineLinks[l];
+        for (var k = 0; k < boxLinks.length; k++) {
+          var bl = boxLinks[k];
+          var pairs = [
+            [ll.a, ll.b, bl.a, bl.b],
+            [ll.a, ll.b, bl.b, bl.a],
+            [ll.b, ll.a, bl.a, bl.b],
+            [ll.b, ll.a, bl.b, bl.a]
+          ];
+          for (var p = 0; p < pairs.length; p++) {
+            var lEnd = pairs[p][0];
+            var joint = pairs[p][1];
+            var bJoint = pairs[p][2];
+            var bEnd = pairs[p][3];
+            if (joint !== bJoint || lEnd === bEnd || arePeers(lEnd, bEnd)) continue;
+
+            var elims = [];
+            for (var t = 0; t < 81; t++) {
+              if (t !== lEnd && t !== bEnd && arePeers(t, lEnd) && arePeers(t, bEnd) && cands[t].indexOf(d) !== -1) {
+                elims.push(t);
+              }
+            }
+            if (elims.length > 0) {
+              return {
+                key: "Turbot Fish",
+                title: "Turbot Fish",
+                specific: "Cijfer " + d + " via " + houseLabel(ll.h) + " (" + cellLabel(lEnd) + "-" + cellLabel(joint) +
+                  ") en " + houseLabel(bl.h) + " (" + cellLabel(bJoint) + "-" + cellLabel(bEnd) +
+                  ") → elimineer in " + elims.map(cellLabel).join(", ") + ".",
+                selectIndices: [lEnd, joint, bEnd].concat(elims),
+                steps: [
+                  {
+                    label: "Sterke schakels in lijn & blok",
+                    text: "In " + houseLabel(ll.h) + " is " + d + " beperkt tot " + cellLabel(lEnd) + " en " + cellLabel(joint) + "; in " + houseLabel(bl.h) + " tot " + cellLabel(bJoint) + " en " + cellLabel(bEnd) + ".",
+                    selectIndices: [lEnd, joint, bEnd]
+                  },
+                  {
+                    label: "Uitsluiting bij gemeenschappelijke buren",
+                    text: "In beide uitkomsten staat " + d + " op minstens één uiteinde (" + cellLabel(lEnd) + " of " + cellLabel(bEnd) + "); schrap " + d + " in " + elims.map(cellLabel).join(", ") + ".",
+                    selectIndices: elims
+                  }
+                ]
+              };
+            }
           }
         }
       }
@@ -2685,11 +3117,26 @@ window.onerror = function (msg, url, line) {
     var lockedHint = findLockedCandidatesHint(cands);
     if (lockedHint) return lockedHint;
 
+    var claimingHint = findClaimingHint(cands);
+    if (claimingHint) return claimingHint;
+
     var nakedPairHint = findNakedPairHint(cands, houses);
     if (nakedPairHint) return nakedPairHint;
 
     var hiddenPairHint = findHiddenPairHint(cands, houses);
     if (hiddenPairHint) return hiddenPairHint;
+
+    var nakedTripleHint = findNakedTripleHint(cands, houses);
+    if (nakedTripleHint) return nakedTripleHint;
+
+    var hiddenTripleHint = findHiddenTripleHint(cands, houses);
+    if (hiddenTripleHint) return hiddenTripleHint;
+
+    var skyscraperHint = findSkyscraperHint(cands);
+    if (skyscraperHint) return skyscraperHint;
+
+    var turbotHint = findTurbotFishHint(cands, houses);
+    if (turbotHint) return turbotHint;
 
     var kiteHint = findTwoStringKiteHint(cands);
     if (kiteHint) return kiteHint;
@@ -2971,7 +3418,7 @@ window.onerror = function (msg, url, line) {
     return {
       key: "Naked Pair",
       title: "Geen directe eliminatie gevonden",
-      specific: "Vul eerst potloodkandidaten in de open vakjes in (of gebruik 'Alles') zodat patronen zoals Naked/Hidden Pairs, Two-String-Kite, W-Wing, Hidden UR en XY-Chain exact berekend kunnen worden.",
+      specific: "Vul eerst potloodkandidaten in de open vakjes in (of gebruik 'Alles') zodat patronen zoals Claiming, Naked/Hidden Triples, Skyscraper, Turbot Fish en XY-Chain exact berekend kunnen worden.",
       selectIndices: [],
       steps: [
         {
