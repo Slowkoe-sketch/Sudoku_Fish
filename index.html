@@ -727,8 +727,11 @@ window.onerror = function (msg, url, line) {
     "Turbot Fish": "Een sterke link voor een cijfer in een rij of kolom en een sterke link voor hetzelfde cijfer in een 3×3-blok zijn verbonden via een gedeeld vakje. Gemeenschappelijke buren van de twee vrije uiteinden verliezen het cijfer.",
     "Two-String-Kite": "Een sterke link voor een cijfer in een rij en een sterke link voor hetzelfde cijfer in een kolom zijn verbonden via een gezamenlijk 3×3-blok. Hierdoor kan het cijfer worden weggestreept in het vakje dat de andere twee uiteinden ziet.",
     "W-Wing": "Twee vakjes met exact dezelfde twee kandidaten (X, Y) zijn verbonden via een sterke link van X. Welke kant het ook opvalt, Y moet op een van beide (X,Y)-vakjes komen; elk vakje dat beide ziet kan Y dus niet bevatten.",
+    "Unique Rectangle": "Vier vakjes vormen een rechthoek over twee rijen, twee kolommen en twee blokken rondom een paar (A, B). Om een dodelijk patroon (meerdere oplossingen) te voorkomen vervallen bij Type 1 de cijfers A en B in het vierde vakje, en bij Type 2 de gedeelde extra kandidaat X bij alle gemeenschappelijke buren van de twee dakvakjes.",
     "Hidden Unique Rectangle": "Een rechthoek van vier vakjes over twee rijen en twee kolommen in twee blokken met twee gedeelde kandidaten (A, B) en een sterke link op A voorkomt een dodelijk patroon (deadly pattern) door B te elimineren in het aangewezen vakje.",
+    "Simple Coloring": "Alle sterke links (precies 2 kandidaten in een rij, kolom of blok) voor één cijfer worden afwisselend in twee kleuren (A en B) gezet. Ziet een ongekleurd vakje beide kleuren (Color Trap), dan vervalt dat cijfer daar. Zien twee vakjes van dezelfde kleur elkaar (Color Wrap), dan vervalt die hele kleur.",
     "XY-Wing": "Een scharniervakje met twee kandidaten (X, Y) ziet twee vleugelvakjes met (X, Z) en (Y, Z). Welke waarde het scharnier ook krijgt, één van de vleugels krijgt Z. Elk vakje dat beide vleugels ziet, kan Z dus niet bevatten.",
+    "XYZ-Wing": "Een scharniervakje met drie kandidaten (X, Y, Z) ziet twee vleugelvakjes met (X, Z) en (Y, Z). Welke waarde het scharnier ook krijgt, één van de drie vakjes krijgt Z. Elk vakje dat het scharnier én beide vleugels ziet, kan Z dus niet bevatten.",
     "XY-Chain": "Een keten van vakjes met elk twee kandidaten die via afwisselende schakels aan elkaar hangen. In beide uitkomsten voor het beginvakje komt het doelcijfer op minstens één van de twee uiteinden terecht; vakjes die beide uiteinden zien verliezen dat cijfer dus gegarandeerd."
   };
 
@@ -3102,6 +3105,110 @@ window.onerror = function (msg, url, line) {
     return null;
   }
 
+  function findUniqueRectangleType12Hint(cands) {
+    for (var r1 = 0; r1 < 9; r1++) {
+      for (var r2 = r1 + 1; r2 < 9; r2++) {
+        for (var c1 = 0; c1 < 9; c1++) {
+          for (var c2 = c1 + 1; c2 < 9; c2++) {
+            var corners = [r1 * 9 + c1, r1 * 9 + c2, r2 * 9 + c1, r2 * 9 + c2];
+            var boxSet = [];
+            for (var k = 0; k < 4; k++) {
+              if (boxSet.indexOf(boxIndex(corners[k])) === -1) boxSet.push(boxIndex(corners[k]));
+            }
+            if (boxSet.length !== 2) continue;
+
+            for (var a = 1; a <= 9; a++) {
+              for (var b = a + 1; b <= 9; b++) {
+                var allHaveAB = true;
+                for (var i = 0; i < 4; i++) {
+                  if (cands[corners[i]].indexOf(a) === -1 || cands[corners[i]].indexOf(b) === -1) {
+                    allHaveAB = false;
+                    break;
+                  }
+                }
+                if (!allHaveAB) continue;
+
+                var floorCells = [];
+                var roofCells = [];
+                for (var j = 0; j < 4; j++) {
+                  if (cands[corners[j]].length === 2) floorCells.push(corners[j]);
+                  else roofCells.push(corners[j]);
+                }
+
+                // Type 1: 3 vloervakjes, 1 dakvakje
+                if (floorCells.length === 3 && roofCells.length === 1) {
+                  var target = roofCells[0];
+                  return {
+                    key: "Unique Rectangle",
+                    title: "Unique Rectangle (Type 1)",
+                    specific: "Rechthoek " + corners.map(cellLabel).join("-") + " met {" + a + "," + b + "} → elimineer " + a + " en " + b + " uit " + cellLabel(target) + ".",
+                    selectIndices: corners.concat([target]),
+                    steps: [
+                      {
+                        label: "Rechthoek & vloer",
+                        text: "Drie hoekvakjes (" + floorCells.map(cellLabel).join(", ") + ") hebben exact de kandidaten {" + a + "," + b + "}.",
+                        selectIndices: floorCells
+                      },
+                      {
+                        label: "Dodelijk patroon voorkomen",
+                        text: "Zou " + cellLabel(target) + " ook " + a + " of " + b + " krijgen, dan ontstaat een dodelijk patroon; schrap " + a + " en " + b + " uit " + cellLabel(target) + ".",
+                        selectIndices: [target]
+                      }
+                    ]
+                  };
+                }
+
+                // Type 2: 2 vloervakjes, 2 dakvakjes met exact éénzelfde extra kandidaat X
+                if (floorCells.length === 2 && roofCells.length === 2) {
+                  var rA = roofCells[0], rB = roofCells[1];
+                  if (cands[rA].length === 3 && cands[rB].length === 3) {
+                    var extraA = null, extraB = null;
+                    for (var xa = 0; xa < 3; xa++) {
+                      if (cands[rA][xa] !== a && cands[rA][xa] !== b) extraA = cands[rA][xa];
+                    }
+                    for (var xb = 0; xb < 3; xb++) {
+                      if (cands[rB][xb] !== a && cands[rB][xb] !== b) extraB = cands[rB][xb];
+                    }
+                    if (extraA !== null && extraA === extraB) {
+                      var elims = [];
+                      for (var t = 0; t < 81; t++) {
+                        if (t !== rA && t !== rB && arePeers(t, rA) && arePeers(t, rB) && cands[t].indexOf(extraA) !== -1) {
+                          elims.push(t);
+                        }
+                      }
+                      if (elims.length > 0) {
+                        return {
+                          key: "Unique Rectangle",
+                          title: "Unique Rectangle (Type 2)",
+                          specific: "Rechthoek " + corners.map(cellLabel).join("-") + " met {" + a + "," + b + "} en extra kandidaat " + extraA +
+                            " in " + cellLabel(rA) + " & " + cellLabel(rB) + " → elimineer " + extraA + " in " + elims.map(cellLabel).join(", ") + ".",
+                          selectIndices: corners.concat(elims),
+                          steps: [
+                            {
+                              label: "Vloer & dak met extra " + extraA,
+                              text: "Vloer " + floorCells.map(cellLabel).join(" & ") + " heeft {" + a + "," + b + "}; dakvakjes " + cellLabel(rA) + " & " + cellLabel(rB) + " hebben beide {" + a + "," + b + "," + extraA + "}.",
+                              selectIndices: corners
+                            },
+                            {
+                              label: "Eliminatie van " + extraA,
+                              text: "Minstens één van " + cellLabel(rA) + " of " + cellLabel(rB) + " moet " + extraA + " zijn om een dodelijk patroon te voorkomen; schrap " + extraA + " in " + elims.map(cellLabel).join(", ") + ".",
+                              selectIndices: elims
+                            }
+                          ]
+                        };
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    return null;
+  }
+
   function findHiddenUniqueRectangleHint(cands) {
     for (var r1 = 0; r1 < 9; r1++) {
       for (var r2 = r1 + 1; r2 < 9; r2++) {
@@ -3184,6 +3291,139 @@ window.onerror = function (msg, url, line) {
     return null;
   }
 
+  function findSimpleColoringHint(cands, houses) {
+    for (var d = 1; d <= 9; d++) {
+      var adj = {};
+      for (var h = 0; h < houses.length; h++) {
+        var occ = [];
+        for (var i = 0; i < 9; i++) {
+          var idx = houses[h][i];
+          if (cands[idx].indexOf(d) !== -1) occ.push(idx);
+        }
+        if (occ.length === 2) {
+          var u = occ[0], v = occ[1];
+          if (!adj[u]) adj[u] = [];
+          if (!adj[v]) adj[v] = [];
+          if (adj[u].indexOf(v) === -1) adj[u].push(v);
+          if (adj[v].indexOf(u) === -1) adj[v].push(u);
+        }
+      }
+
+      var visited = {};
+      var nodes = Object.keys(adj);
+      for (var n = 0; n < nodes.length; n++) {
+        var start = Number(nodes[n]);
+        if (visited[start]) continue;
+
+        var color = {};
+        var queue = [start];
+        color[start] = 0;
+        visited[start] = true;
+        var comp = [start];
+        var qIdx = 0;
+
+        while (qIdx < queue.length) {
+          var cur = queue[qIdx++];
+          var nbrs = adj[cur] || [];
+          for (var j = 0; j < nbrs.length; j++) {
+            var nxt = nbrs[j];
+            if (!visited[nxt]) {
+              visited[nxt] = true;
+              color[nxt] = 1 - color[cur];
+              comp.push(nxt);
+              queue.push(nxt);
+            }
+          }
+        }
+
+        if (comp.length < 4) continue;
+        var c0 = [], c1 = [];
+        for (var m = 0; m < comp.length; m++) {
+          if (color[comp[m]] === 0) c0.push(comp[m]);
+          else c1.push(comp[m]);
+        }
+
+        // Color Wrap: twee vakjes van dezelfde kleur zien elkaar
+        var badColor = -1;
+        for (var a = 0; a < c0.length; a++) {
+          for (var b = a + 1; b < c0.length; b++) {
+            if (arePeers(c0[a], c0[b])) { badColor = 0; break; }
+          }
+          if (badColor !== -1) break;
+        }
+        if (badColor === -1) {
+          for (var a2 = 0; a2 < c1.length; a2++) {
+            for (var b2 = a2 + 1; b2 < c1.length; b2++) {
+              if (arePeers(c1[a2], c1[b2])) { badColor = 1; break; }
+            }
+            if (badColor !== -1) break;
+          }
+        }
+
+        if (badColor !== -1) {
+          var wrapElims = badColor === 0 ? c0 : c1;
+          return {
+            key: "Simple Coloring",
+            title: "Simple Coloring (Color Wrap)",
+            specific: "Keten voor cijfer " + d + ": kleur " + (badColor === 0 ? "A" : "B") +
+              " ziet zichzelf → elimineer " + d + " in " + wrapElims.map(cellLabel).join(", ") + ".",
+            selectIndices: comp,
+            steps: [
+              {
+                label: "Keten in twee kleuren",
+                text: "Sterke links voor cijfer " + d + " verdelen " + comp.map(cellLabel).join(", ") + " in twee afwisselende kleuren.",
+                selectIndices: comp
+              },
+              {
+                label: "Tegenstrijdigheid (Color Wrap)",
+                text: "Twee vakjes in dezelfde kleur zien elkaar. Die hele kleur is onmogelijk; schrap " + d + " in " + wrapElims.map(cellLabel).join(", ") + ".",
+                selectIndices: wrapElims
+              }
+            ]
+          };
+        }
+
+        // Color Trap: een ongekleurd vakje ziet beide kleuren
+        var trapElims = [];
+        for (var t = 0; t < 81; t++) {
+          if (color[t] !== undefined || cands[t].indexOf(d) === -1) continue;
+          var sees0 = false, sees1 = false;
+          for (var x = 0; x < c0.length; x++) {
+            if (arePeers(t, c0[x])) { sees0 = true; break; }
+          }
+          if (!sees0) continue;
+          for (var y = 0; y < c1.length; y++) {
+            if (arePeers(t, c1[y])) { sees1 = true; break; }
+          }
+          if (sees0 && sees1) trapElims.push(t);
+        }
+
+        if (trapElims.length > 0) {
+          return {
+            key: "Simple Coloring",
+            title: "Simple Coloring (Color Trap)",
+            specific: "Keten voor cijfer " + d + " (" + comp.length + " vakjes): ongekleurde vakjes zien beide kleuren → elimineer " + d +
+              " in " + trapElims.map(cellLabel).join(", ") + ".",
+            selectIndices: comp.concat(trapElims),
+            steps: [
+              {
+                label: "Keten in twee kleuren",
+                text: "Sterke links voor cijfer " + d + " koppelen " + comp.map(cellLabel).join(", ") + " afwisselend in kleur A en B.",
+                selectIndices: comp
+              },
+              {
+                label: "Uitsluiting (Color Trap)",
+                text: "Vakje(s) " + trapElims.map(cellLabel).join(", ") + " zien zowel kleur A als kleur B; schrap " + d + " daar.",
+                selectIndices: trapElims
+              }
+            ]
+          };
+        }
+      }
+    }
+    return null;
+  }
+
   function findXYWingHint(cands) {
     for (var piv = 0; piv < 81; piv++) {
       if (cands[piv].length !== 2) continue;
@@ -3240,6 +3480,61 @@ window.onerror = function (msg, url, line) {
                 ]
               };
             }
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  function findXYZWingHint(cands) {
+    for (var piv = 0; piv < 81; piv++) {
+      if (cands[piv].length !== 3) continue;
+      var pSet = cands[piv];
+      var wings = [];
+      for (var w = 0; w < 81; w++) {
+        if (w === piv || !arePeers(piv, w) || cands[w].length !== 2) continue;
+        if (pSet.indexOf(cands[w][0]) !== -1 && pSet.indexOf(cands[w][1]) !== -1) {
+          wings.push(w);
+        }
+      }
+      for (var w1 = 0; w1 < wings.length; w1++) {
+        for (var w2 = w1 + 1; w2 < wings.length; w2++) {
+          var a1 = cands[wings[w1]], a2 = cands[wings[w2]];
+          var shared = [];
+          if (a2.indexOf(a1[0]) !== -1) shared.push(a1[0]);
+          if (a2.indexOf(a1[1]) !== -1) shared.push(a1[1]);
+          if (shared.length !== 1) continue;
+          var zCand = shared[0];
+
+          var zElim = [];
+          for (var t = 0; t < 81; t++) {
+            if (t !== piv && t !== wings[w1] && t !== wings[w2] &&
+                arePeers(t, piv) && arePeers(t, wings[w1]) && arePeers(t, wings[w2]) &&
+                cands[t].indexOf(zCand) !== -1) {
+              zElim.push(t);
+            }
+          }
+          if (zElim.length > 0) {
+            return {
+              key: "XYZ-Wing",
+              title: "XYZ-Wing",
+              specific: "Scharnier " + cellLabel(piv) + " {" + pSet.join(",") + "} met vleugels " + cellLabel(wings[w1]) + " {" + a1.join(",") +
+                "} en " + cellLabel(wings[w2]) + " {" + a2.join(",") + "} → elimineer " + zCand + " in " + zElim.map(cellLabel).join(", ") + ".",
+              selectIndices: [piv, wings[w1], wings[w2]].concat(zElim),
+              steps: [
+                {
+                  label: "Scharnier & vleugels",
+                  text: "Scharnier " + cellLabel(piv) + " [" + pSet.join(",") + "] ziet vleugels " + cellLabel(wings[w1]) + " [" + a1.join(",") + "] en " + cellLabel(wings[w2]) + " [" + a2.join(",") + "].",
+                  selectIndices: [piv, wings[w1], wings[w2]]
+                },
+                {
+                  label: "Eliminatie van " + zCand,
+                  text: "In alle uitkomsten staat " + zCand + " op het scharnier of één van de vleugels; schrap " + zCand + " in " + zElim.map(cellLabel).join(", ") + ".",
+                  selectIndices: zElim
+                }
+              ]
+            };
           }
         }
       }
@@ -3435,11 +3730,20 @@ window.onerror = function (msg, url, line) {
     var wWingHint = findWWingHint(cands, houses);
     if (wWingHint) return wWingHint;
 
+    var ur12Hint = findUniqueRectangleType12Hint(cands);
+    if (ur12Hint) return ur12Hint;
+
     var hiddenUrHint = findHiddenUniqueRectangleHint(cands);
     if (hiddenUrHint) return hiddenUrHint;
 
+    var simpleColorHint = findSimpleColoringHint(cands, houses);
+    if (simpleColorHint) return simpleColorHint;
+
     var xyWingHint = findXYWingHint(cands);
     if (xyWingHint) return xyWingHint;
+
+    var xyzWingHint = findXYZWingHint(cands);
+    if (xyzWingHint) return xyzWingHint;
 
     var xyChainHint = findXYChainHint(cands);
     if (xyChainHint) return xyChainHint;
@@ -3447,7 +3751,7 @@ window.onerror = function (msg, url, line) {
     return {
       key: "Naked Pair",
       title: "Geen directe eliminatie gevonden",
-      specific: "Vul eerst potloodkandidaten in de open vakjes in (of gebruik 'Alles') zodat patronen zoals Claiming, Naked/Hidden Triples, Skyscraper, Turbot Fish en XY-Chain exact berekend kunnen worden.",
+      specific: "Vul eerst potloodkandidaten in de open vakjes in (of gebruik 'Alles') zodat patronen zoals Unique Rectangle, Simple Coloring, XYZ-Wing en XY-Chain exact berekend kunnen worden.",
       selectIndices: [],
       steps: [
         {
