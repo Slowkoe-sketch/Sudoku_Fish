@@ -709,7 +709,7 @@ window.onerror = function (msg, url, line) {
 };
 
 (function () {
-  var STORAGE_KEY = "sudoku_15star_scratchpad_v43";
+  var STORAGE_KEY = "sudoku_15star_scratchpad_v44";
 
   var DIGIT_THEME = {
     "1": { fill: "#fca5a5", hard: "#ef4444", text: "#991b1b" },
@@ -1669,7 +1669,7 @@ window.onerror = function (msg, url, line) {
 
     for (var i = 0; i < 81; i++) {
       var cellData = state[i];
-      if (cellData.definite || (multiSelect && cellData.simDigit)) continue;
+      if (cellData.definite || (multiSelect && cellData.simDigit) || isCellPinned(cellData)) continue;
       var cands = logicalCands[i];
       for (var k = 0; k < cands.length; k++) {
         var dStr = String(cands[k]);
@@ -1686,22 +1686,18 @@ window.onerror = function (msg, url, line) {
     pushHistory();
     for (var idx = 0; idx < 81; idx++) {
       var cell = state[idx];
-      if (cell.definite || (multiSelect && cell.simDigit)) continue;
+      if (cell.definite || (multiSelect && cell.simDigit) || isCellPinned(cell)) continue;
       var allowed = logicalCands[idx];
       var nextNotes = {};
       var nextMarks = {};
-      var nextPinned = {};
       for (var m = 0; m < allowed.length; m++) {
         var dig = String(allowed[m]);
         nextNotes[dig] = "on";
         nextMarks[dig] = true;
-        if (cell.pinned && cell.pinned[dig]) {
-          nextPinned[dig] = true;
-        }
       }
       cell.notes = nextNotes;
       cell.marks = nextMarks;
-      cell.pinned = nextPinned;
+      cell.pinned = {};
     }
 
     saveToStorage();
